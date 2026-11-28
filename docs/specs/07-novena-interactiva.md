@@ -100,6 +100,7 @@ Un capítulo es **un archivo de datos**, sin lógica de juego. El motor (`src/ga
 | Una escena (luz, destello, ángeles que aparecen) | Acciones en `onStart` / `onDone` | «Acciones» |
 | Reunir animales | Meta `herd` | «Reunir ovejas» |
 | Ayudar a quien se traba | `hint` en el paso (el «!» sale solo) | «Escribir un capítulo nuevo» |
+| Pasarle el mapa a quien diseña o usar su arte | `art` en el mapa y `pnpm novena:mapas` | §4, «Mapa de Tiled» |
 
 Un capítulo tiene:
 
@@ -276,7 +277,7 @@ Para un momento jugable nuevo (cargar el burro, tocar puertas…), primero hay q
 
 - **Empezar a medias:** en desarrollo (`pnpm dev`), `/novena?cap=8&paso=volver` abre el capítulo 8 directamente en ese paso. Los pasos anteriores se dan por hechos sin diálogos (las ovejas aparecen en el corral, los personajes ya mostrados aparecen, quedan marcadas las banderas de sus acciones, de sus metas `flags` y de los diálogos de sus metas `talk`, y si una meta era en otro mapa, el jugador queda allá). Las respuestas elegidas no se pueden adivinar, así que **sus banderas no se marcan**: si un paso depende de una respuesta, hay que empezar antes y elegirla. `/novena?cap=plantilla` juega `_plantilla.ts` (sirve para probar el motor sin tocar un capítulo; no se guarda como completada). En producción no funciona.
 - **Validador** (`src/game/novena/validate.ts`): revisa el guion sin jugarlo. Encuentra lo que rompe el capítulo o lo deja trabado: un diálogo o personaje que no existe, una letra desconocida en el mapa, alguien parado sobre un árbol, hablar con alguien que está oculto o que no tiene diálogo para ese paso, una zona a la que no se puede llegar, una bandera mal escrita, una salida a un mapa que no existe, un objeto de `items` repetido… También avisa de descuidos, como un diálogo que nadie usa, un paso sin objetivo, un caso de `talk` tapado por otro o una pista en un paso `auto`. Si un mapa tiene `art`, también revisa su mapa de Tiled (§4): que el juego lo pueda leer y que lo sólido calce con las letras. En desarrollo corre solo al abrir un capítulo y escribe en la consola del navegador.
-- **Pruebas automáticas** (`pnpm test:novena`, en `tests/novena/`): para **cada capítulo que tenga `load`** en `chapters.ts`, corren el validador y recorren el capítulo de punta a punta en escritorio y en celular (390 × 780, táctil). No se juega de verdad: los diálogos se cierran al instante, a quien hay que hablarle se le toca de verdad (en `flags`, a quien marca una bandera que falta, al hablarle o con una respuesta), las respuestas se van probando en orden (si una vuelve a preguntar, la siguiente vez elige otra) y las demás metas se cumplen de una vez (llegar a la zona, meter las ovejas al corral). Pasan si aparece el cierre con el versículo, se guarda el capítulo y no hay errores en la consola. Tardan unos 15 segundos por capítulo. **Al agregar un capítulo no hay que escribir pruebas nuevas.**
+- **Pruebas automáticas** (`pnpm test:novena`, en `tests/novena/`): para **cada capítulo que tenga `load`** en `chapters.ts`, corren el validador y recorren el capítulo de punta a punta en escritorio y en celular (390 × 780, táctil). No se juega de verdad: los diálogos se cierran al instante, a quien hay que hablarle se le toca de verdad (en `flags`, a quien marca una bandera que falta, al hablarle o con una respuesta), las respuestas se van probando en orden (si una vuelve a preguntar, la siguiente vez elige otra) y las demás metas se cumplen de una vez (llegar a la zona, meter las ovejas al corral). Pasan si la portada del capítulo aparece y se va sola, aparece el cierre con el versículo, se guarda el capítulo y no hay errores en la consola. Para los mapas con `art`, la prueba del guion también revisa su mapa de Tiled con el validador. Tardan unos 15 segundos por capítulo. **Al agregar un capítulo no hay que escribir pruebas nuevas.**
   - La primera vez hay que instalar un navegador para las pruebas: `pnpm exec playwright install chromium`. Si se prefiere usar uno ya instalado, sin descargar nada: `PW_CHANNEL=msedge pnpm test:novena` (Edge) o `PW_CHANNEL=chrome`.
   - Si ya hay un `pnpm dev` abierto en el puerto 3000, las pruebas lo usan; si no, lo abren solas.
 - **Consola:** en desarrollo, `window.__novena` tiene herramientas de depuración: `state()` (paso actual, meta, mapa, posición, banderas marcadas), `completeStep()` (cumple la meta actual; si hace falta, primero pasa al jugador al mapa de la persona o de la zona), `teleport([x, y])`, `actorTile(id)` y `scene` (la escena de Phaser). Las pruebas usan solo estas funciones; si el motor cambia, se ajustan ahí (`NovenaDebug` en `chapter-scene.ts`).
@@ -287,7 +288,7 @@ Así se arman los capítulos 1 a 7, 9 y ★ mientras el capítulo 8 se sigue pul
 
 **Cómo trabajar**
 
-- Una rama y un PR por capítulo, desde `main` (por ejemplo `feature/novena-cap-2`). El PR toca solo `src/data/novena/capitulos/NN-nombre.ts` y el `load` en `chapters.ts`.
+- Una rama y un PR por capítulo, desde `main` (por ejemplo `feature/novena-cap-2`). El PR toca solo `src/data/novena/capitulos/NN-nombre.ts` y, en `chapters.ts`, el `load` y la frase de la portada (`setting`).
 - Se parte de `_plantilla.ts` (con un ejemplo de cada pieza, que se juega en `/novena?cap=plantilla`) y se mira `08-pastores.ts` como capítulo completo.
 - Si un momento jugable no se puede armar con las metas y acciones que existen, **no se fuerza el motor dentro del capítulo**: se arma una versión simple con lo que hay y se pide la pieza nueva aparte, para que la agregue quien lleva el motor y quede para todos.
 - Antes de pedir revisión: el validador sin errores en la consola y `pnpm test:novena` pasando.
@@ -298,7 +299,8 @@ Así se arman los capítulos 1 a 7, 9 y ★ mientras el capítulo 8 se sigue pul
 - Un orden que funciona: un paso `auto` de introducción (dónde estamos, quién soy, qué pasa), 3 o 4 pasos con metas, **un momento especial** y el cierre.
 - Cada paso con meta tiene un `objective` corto en imperativo («Habla con Rubén», «Lleva las ovejas al corral»). Nadie debería quedarse sin saber qué hacer.
 - Y una `hint` que ayude a quien se trabó sin resolverlo del todo: dónde buscar o cómo se hace («Rubén está junto a la fogata, en el centro del campamento»). Se ve desde el menú y sola pasado un minuto. No hace falta decir con quién hablar: el «!» ya lo marca solo.
-- El mapa, pequeño: lo justo para el capítulo (el del 8 es de 40 × 26 casillas). Mejor pocos lugares con algo que hacer que mucho mapa vacío.
+- El mapa, pequeño: lo justo para el capítulo (el del 8 es de 40 × 26 casillas). Mejor pocos lugares con algo que hacer que mucho mapa vacío. Se escribe en letras y se ve con bloques de colores; no hace falta nada de Tiled para escribir el capítulo (§4).
+- `setting` en `chapters.ts`: una frase corta de ambientación para la portada, que no repita la introducción («Las colinas de Belén, en el turno de la noche»).
 
 **Diálogos**
 
@@ -381,6 +383,7 @@ El validador también da error si el mapa no tiene el mismo tamaño que las letr
   4. Las piezas de impacto: el ángel y la multitud de ángeles en el cielo, el establo y la estrella.
 - **Los personajes secundarios** (vecinos, posaderos, pastores, gente del templo) salen de **recolorear una misma base**.
 - **De packs:** terreno, árboles, rocas, casas, animales, objetos, música y efectos.
+- **La guía de arte** (página compartida con quien diseña) fija escala, paleta, estilo, la lista de piezas y cómo entregar. Su §7 explica cómo armar los mapas en Tiled a partir del `.tmx` de partida; lo técnico de ese lado está en §4.
 
 ### Recomendado
 
@@ -414,7 +417,7 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 | 5. Lanzamiento | 15 de dic | Tarjeta en la página principal y pruebas finales |
 | Después | Antes del 6 de ene | Capítulo ★ |
 
-**Primero funcional, después el arte.** Los capítulos se escriben y se prueban con cuadros de colores. El arte entra después en el motor (capa de dibujo y manifiesto de sprites), sin cambiar los guiones. Mientras tanto, el capítulo 8 se sigue puliendo como molde y el motor suma piezas en etapas pequeñas:
+**Primero funcional, después el arte.** Los capítulos se escriben y se prueban con cuadros de colores. El arte entra después sin cambiar los guiones: los mapas ya se dibujan con Tiled (§4) y solo falta reemplazar los mapas de bloques de colores por los del diseño; los personajes esperan su capa de sprites. Mientras tanto, el capítulo 8 se sigue puliendo como molde y el motor suma piezas en etapas pequeñas:
 
 1. Indicadores: «!» sobre quien tiene algo que decir, marca del destino al tocar, menú de pausa y pistas (`hint`) por paso. *(hecho)*
 2. Diálogos más accesibles (lector de pantalla, menos movimiento) y con pausas en la puntuación. *(hecho)*
@@ -432,6 +435,8 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 - Guion de los capítulos 1 a 7, 9 y ★: diálogos y pasos, siguiendo el estándar de §3.
 - Revisar contra el texto oficial de la NTV las citas del capítulo 8 (Lucas 2:10-12 en el anuncio, Lucas 2:14 en el canto y el versículo del cierre).
 - Botón para silenciar el sonido, cuando haya sonido.
+- Subir a la carpeta compartida el material de partida del mapa del capítulo 8 (`docs/novena/diseno/`: `01-tiles/greybox.png` y `09-mapas/cap08-campos/cap08-campos.tmx`).
+- Carga, etapas siguientes: caché largo para `public/novena/` (archivos con versión en el nombre y cabeceras en `next.config.ts`), atlas de sprites por capítulo, aviso de peso en el validador y sonido comprimido que se carga por capítulo. Después, medir en celulares reales (tiempo hasta el primer diálogo, FPS al arrear ovejas, kB descargados).
 
 ## 9. Fuera de alcance por ahora
 
