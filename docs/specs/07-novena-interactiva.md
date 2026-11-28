@@ -4,7 +4,7 @@ Un juego en pixel art, con vista desde arriba, que acompaña la Novena de Aguina
 
 «Camino a Belén» es un nombre provisional.
 
-Código: página en `src/app/novena/`, motor del juego y validador en `src/game/novena/`, contenido en `src/data/novena/`, interfaz en `src/components/novena/`, guardado en `src/hooks/use-novena-progress.ts` y pruebas en `tests/novena/`.
+Código: página en `src/app/novena/`, motor del juego y validador en `src/game/novena/`, contenido en `src/data/novena/`, interfaz en `src/components/novena/`, guardado en `src/hooks/use-novena-progress.ts` y pruebas en `tests/novena/`. Mapas de Tiled en `public/novena/mapas/` (con sus imágenes en `public/novena/tiles/`), el script que los arma en `scripts/novena-mapas.mjs` y el material de partida para quien diseña en `docs/novena/diseno/`.
 
 ## 1. La idea
 
@@ -50,7 +50,11 @@ El capítulo ★ entra, pero **con prioridad baja y al final**.
   - **Phaser** dibuja el mundo: mapa, personajes, movimiento, ovejas, luz y cámara.
   - **React** dibuja lo que va encima: diálogos, objetivo actual, menú, mapa de capítulos y cierre del capítulo. Así el texto queda nítido, es accesible y se edita como cualquier página.
   - Se comunican por un bus de eventos pequeño (`src/game/novena/bus.ts`).
-- **Phaser se carga solo en el navegador** (`import()` dinámico dentro de un `useEffect`), porque no funciona en el servidor.
+- **Phaser se carga solo en el navegador** (`import()` dinámico), porque no funciona en el servidor.
+- **Carga de un capítulo** (`src/game/novena/preload.ts`):
+  - **Se precarga al elegir el capítulo en el mapa** (o al pasar sobre «Jugar»): el motor (Phaser, unos 300 KB comprimidos, una sola vez para todos los capítulos), el guion, sus mapas de Tiled y, con prioridad baja, las imágenes de sus tilesets. Lo ya pedido no se repite, así que pasar rápido de un capítulo a otro no descarga de más; si se cambia antes de 150 ms, solo se precarga el último.
+  - Al jugar se ve la **portada del capítulo**: número, título y una frase de ambientación (`setting` en `chapters.ts`), con una barra de carga discreta. Dura lo que tarde la carga, con un mínimo de 1,2 s para que no parpadee (0,7 s al empezar de nuevo), y nunca más a propósito. **La historia empieza cuando se va la portada**: el juego avisa `ready` cuando la escena ya se dibujó una vez, React espera la fuente de los diálogos y el mínimo, saca la portada y avisa `start`.
+  - Si algo no se puede descargar, la portada lo dice y ofrece «Reintentar» o «Volver al mapa».
 - **Controles:**
   - En el celular: **tocar para caminar**. Se toca un punto y el personaje va hasta allá; si se toca a alguien, camina hasta su lado y le habla. **Mantener el dedo** hace que camine hacia él mientras no se suelte (sirve para arrear ovejas).
   - En el computador: flechas o WASD para caminar, y Espacio, Enter o E para hablar.
@@ -62,15 +66,16 @@ El capítulo ★ entra, pero **con prioridad baja y al final**.
   - El objetivo se anuncia en una región viva fija (`role="status"`), así el lector de pantalla lee cada objetivo nuevo aunque la caja visible se oculte durante los diálogos.
 - **Diálogos:**
   - El texto aparece letra por letra, con una pausa corta después de la puntuación (más larga tras `.`, `!`, `?` y `…`; más corta tras `,`, `;`, `:` y `—`), como al leer en voz alta.
+  - Las letras siguen el reloj (un cálculo por cuadro de pantalla), no un temporizador por letra: si el celular se traba un momento, el texto se pone al día solo y cada línea dura siempre lo mismo.
   - El lector de pantalla lee cada línea completa una vez, con quién la dice, no letra por letra. El foco va al botón ▼ («Siguiente», «Cerrar») o a la primera respuesta, así se avanza con el teclado o el lector sin buscar dónde.
 - **Reducir movimiento** (preferencia del sistema): el texto de los diálogos aparece de una vez, no hay destellos, la cámara salta en vez de deslizarse (`pan`, `follow`, `zoom`) y no rebotan ni laten los ángeles, el «!», la marca del destino ni las fogatas. Las animaciones de la interfaz se apagan con la regla general del sitio.
+- **Mapas: letras para jugar, Tiled para dibujar** (§4). El mapa en letras del capítulo manda en lo que se pisa; el dibujo es siempre un mapa de Tiled: el del arte o uno de bloques de colores armado con las letras.
 - **Movimiento por casillas** de 16 px. Es más simple de programar y de diseñar, y basta para este juego.
 - **Zoom entero** según la pantalla (×2 en el celular, ×3 o más en el computador), para que el pixel art se vea nítido.
 - **Nada queda debajo de la barra y el objetivo de arriba.** React le avisa al juego cuánto ocupan, y la cámara deja ese espacio libre: cerca del borde superior del mapa se ve una franja oscura en vez de esconder al jugador o las primeras filas del mapa.
 
 ### Recomendado
 
-- **Mapas con Tiled** cuando llegue el arte. En el prototipo los mapas son texto (una letra por casilla, §4), que se edita sin herramientas y sirve de boceto. Tiled exporta JSON que Phaser lee directamente; el cambio afecta solo cómo se dibuja el mapa, no los guiones de los capítulos.
 - Quedarse en Phaser 3 mientras dure este proyecto. Ya salió Phaser 4, pero casi toda la documentación y los ejemplos son de la 3.
 
 ## 3. Cómo funciona un capítulo
@@ -100,7 +105,7 @@ Un capítulo tiene:
 
 | Parte | Qué es |
 |---|---|
-| `map` | El mapa principal como filas de texto (§4), si es de día o de noche y sus salidas |
+| `map` | El mapa principal como filas de texto (§4), si es de día o de noche, sus salidas y, cuando hay arte, el nombre de su mapa de Tiled (`art`) |
 | `maps` | (Opcional) otros mapas: el interior de una casa, otra parte del camino (ver «Varios mapas») |
 | `player` | Nombre, color y casilla de inicio del personaje que se maneja |
 | `actors` | Las demás personas (y ángeles, animales que hablan…) y los objetos: casilla, color, si empiezan ocultos y qué dicen en cada paso |
@@ -270,7 +275,7 @@ Para un momento jugable nuevo (cargar el burro, tocar puertas…), primero hay q
 > **Recomendado:** antes de subir cualquier cambio a un capítulo, al motor (`src/game/novena/`) o a la interfaz de la novena (`src/components/novena/`), corre `pnpm test:novena` y revisa que pase. No corre solo: ni `pnpm build` ni GitHub lo ejecutan, así que depende de quien hace el cambio (persona o agente). Si alguna prueba falla, el mensaje dice en qué capítulo y en qué paso.
 
 - **Empezar a medias:** en desarrollo (`pnpm dev`), `/novena?cap=8&paso=volver` abre el capítulo 8 directamente en ese paso. Los pasos anteriores se dan por hechos sin diálogos (las ovejas aparecen en el corral, los personajes ya mostrados aparecen, quedan marcadas las banderas de sus acciones, de sus metas `flags` y de los diálogos de sus metas `talk`, y si una meta era en otro mapa, el jugador queda allá). Las respuestas elegidas no se pueden adivinar, así que **sus banderas no se marcan**: si un paso depende de una respuesta, hay que empezar antes y elegirla. `/novena?cap=plantilla` juega `_plantilla.ts` (sirve para probar el motor sin tocar un capítulo; no se guarda como completada). En producción no funciona.
-- **Validador** (`src/game/novena/validate.ts`): revisa el guion sin jugarlo. Encuentra lo que rompe el capítulo o lo deja trabado: un diálogo o personaje que no existe, una letra desconocida en el mapa, alguien parado sobre un árbol, hablar con alguien que está oculto o que no tiene diálogo para ese paso, una zona a la que no se puede llegar, una bandera mal escrita, una salida a un mapa que no existe, un objeto de `items` repetido… También avisa de descuidos, como un diálogo que nadie usa, un paso sin objetivo, un caso de `talk` tapado por otro o una pista en un paso `auto`. En desarrollo corre solo al abrir un capítulo y escribe en la consola del navegador.
+- **Validador** (`src/game/novena/validate.ts`): revisa el guion sin jugarlo. Encuentra lo que rompe el capítulo o lo deja trabado: un diálogo o personaje que no existe, una letra desconocida en el mapa, alguien parado sobre un árbol, hablar con alguien que está oculto o que no tiene diálogo para ese paso, una zona a la que no se puede llegar, una bandera mal escrita, una salida a un mapa que no existe, un objeto de `items` repetido… También avisa de descuidos, como un diálogo que nadie usa, un paso sin objetivo, un caso de `talk` tapado por otro o una pista en un paso `auto`. Si un mapa tiene `art`, también revisa su mapa de Tiled (§4): que el juego lo pueda leer y que lo sólido calce con las letras. En desarrollo corre solo al abrir un capítulo y escribe en la consola del navegador.
 - **Pruebas automáticas** (`pnpm test:novena`, en `tests/novena/`): para **cada capítulo que tenga `load`** en `chapters.ts`, corren el validador y recorren el capítulo de punta a punta en escritorio y en celular (390 × 780, táctil). No se juega de verdad: los diálogos se cierran al instante, a quien hay que hablarle se le toca de verdad (en `flags`, a quien marca una bandera que falta, al hablarle o con una respuesta), las respuestas se van probando en orden (si una vuelve a preguntar, la siguiente vez elige otra) y las demás metas se cumplen de una vez (llegar a la zona, meter las ovejas al corral). Pasan si aparece el cierre con el versículo, se guarda el capítulo y no hay errores en la consola. Tardan unos 15 segundos por capítulo. **Al agregar un capítulo no hay que escribir pruebas nuevas.**
   - La primera vez hay que instalar un navegador para las pruebas: `pnpm exec playwright install chromium`. Si se prefiere usar uno ya instalado, sin descargar nada: `PW_CHANNEL=msedge pnpm test:novena` (Edge) o `PW_CHANNEL=chrome`.
   - Si ya hay un `pnpm dev` abierto en el puerto 3000, las pruebas lo usan; si no, lo abren solas.
@@ -314,7 +319,11 @@ Está en el plan (§7) y llegará sin romper los capítulos ya escritos, porque 
 - Personajes que caminan solos todo el tiempo (por ahora caminan con `move`, en una escena).
 - Música por momento.
 
-## 4. Mapas en texto (prototipo)
+## 4. Mapas: letras y Tiled
+
+Cada mapa se escribe **en letras** dentro del capítulo: es rápido de armar y de cambiar, y es lo que **manda en el juego** (qué se pisa, la puerta del corral, las fogatas). Cómo se ve es un **mapa de Tiled**, que el motor dibuja con capas de bloques de Phaser (`src/game/novena/map-view.ts`).
+
+### Mapa en letras
 
 Cada letra es una casilla de 16 × 16 px:
 
@@ -333,6 +342,32 @@ Cada letra es una casilla de 16 × 16 px:
 | `*` | Fogata | No |
 
 Las filas pueden tener distinto largo: el motor completa con `#`. Los personajes no se marcan en el mapa sino en `actors`, con su casilla `[columna, fila]` contada desde 0 en la esquina superior izquierda.
+
+### Mapa de Tiled (el dibujo)
+
+- **Sin arte** (lo normal al escribir un capítulo): no hay que hacer nada. El motor arma un mapa de Tiled con **bloques de colores** («greybox», `src/game/novena/greybox.ts`) a partir de las letras.
+- **Con arte:** el mapa lleva `art: "cap08-campos"` y el motor carga `public/novena/mapas/cap08-campos.json`, el JSON que exporta Tiled. Las imágenes de sus tilesets se buscan **por nombre de archivo** en `public/novena/tiles/`, sea cual sea la carpeta desde donde las usaba Tiled.
+- **`pnpm novena:mapas`** (`scripts/novena-mapas.mjs`, Node 22.6 o más nuevo), para cada mapa con `art`:
+  - arma `public/novena/mapas/<art>.json` con los bloques de colores, **salvo que ya tenga arte** (entonces no lo toca);
+  - deja en `docs/novena/diseno/` el material de partida para quien diseña, con las mismas carpetas que la carpeta compartida: `09-mapas/<art>/<art>.tmx` (el mapa con las capas de la guía de arte y los bloques de colores) y `01-tiles/greybox.png`. Se suben tal cual.
+  - Mientras el mapa sea de bloques de colores, **si se cambian las letras hay que volver a correrlo**; el validador lo recuerda.
+- **Al llegar el arte:** se copia el `.json` exportado a `public/novena/mapas/` (con el mismo nombre de `art`) y los PNG de sus tilesets a `public/novena/tiles/`, y se corre `pnpm test:novena`.
+
+Lo que lee el motor (la guía de arte §7 se lo explica a quien diseña):
+
+| En Tiled | Qué hace el juego |
+|---|---|
+| Capa `suelo` (obligatoria) y `detalles` | Se dibujan debajo de todo |
+| Capa `objetos` (de bloques o de objetos con imagen) | Cada pieza se ordena con los personajes según su borde de abajo, para pasar por delante o por detrás |
+| Capa `encima` | Tapa a los personajes (copas, techos); queda debajo de la luz de noche |
+| Capa `colision` | No se dibuja: cualquier bloque ahí cuenta como sólido |
+| Propiedad `solido` en un bloque del tileset | El bloque cuenta como sólido en cualquier capa |
+| Propiedad `puerta` en un bloque (`vertical` u `horizontal`, o sin valor si hay uno solo) | Es lo que se dibuja en la puerta del corral al cerrarse. Si falta, se ve la cerca de colores |
+| Animación de un bloque (editor de tilesets de Tiled) | El juego la reproduce, en cualquier capa |
+
+**Lo sólido no se lee del arte para jugar:** el validador compara las casillas sólidas del mapa de Tiled (`solido` y `colision`) con las letras y da error si no calzan, con la lista de casillas. Así, si quien diseña mueve una roca, se nota antes de publicar. La puerta del corral se dibuja abierta en el arte.
+
+El validador también da error si el mapa no tiene el mismo tamaño que las letras, si es infinito, si sus casillas no son de 16 × 16, si un tileset no está incrustado o si una capa está comprimida (tiene que quedar en CSV, como viene el `.tmx` de partida), y avisa de capas con otros nombres.
 
 ## 5. Arte y sonido
 
@@ -385,7 +420,7 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 2. Diálogos más accesibles (lector de pantalla, menos movimiento) y con pausas en la puntuación. *(hecho)*
 3. Escena de los ángeles del capítulo 8: acercar la cámara y luz.
 4. Motor: banderas, diálogos según banderas, elecciones, objetos, personajes que caminan o acompañan, acercar la cámara y varios mapas. *(hecho)*
-5. Arte: capa de dibujo, manifiesto de sprites y tamaño de casilla configurable. Después, mapas de Tiled (opcional).
+5. Arte: mapas de Tiled (con bloques de colores mientras no hay arte), precarga y portada del capítulo. *(hecho)* Después: sprites de personajes y su manifiesto.
 6. Sonido: música por momento y botón para silenciar.
 
 **Plan B:** si no alcanza, los capítulos se publican de a poco (por ejemplo, del 1 al 4 el 16 de diciembre y uno nuevo cada día). Los capítulos que aún no existen se ven en el mapa como «Próximamente».

@@ -17,8 +17,18 @@ function delayAfter(text: string, shown: number) {
   return CHAR_MS + (prev && text[shown] === " " ? (PAUSE_MS[prev] ?? 0) : 0);
 }
 
+/** En qué momento (ms desde que empieza la línea) se completa cada letra: `at[n]` es cuando ya se ven n + 1. */
+function timeline(text: string) {
+  const at: number[] = [];
+  let t = 0;
+  for (let n = 0; n < text.length; n++) at.push((t += delayAfter(text, n)));
+  return at;
+}
+
 // Caja de diálogo al estilo de los juegos: el texto aparece letra por letra (con pausas en la
 // puntuación) y se avanza tocando la pantalla, con Espacio, Enter o E, o con el botón ▼.
+// Las letras siguen el reloj, no un temporizador por letra: si el celular se traba un momento,
+// el texto se pone al día solo y cada línea dura siempre lo mismo.
 // Mientras está abierta, el juego no se mueve. Si la última línea trae respuestas para elegir, se
 // muestran como botones: se toca una, o se elige con las flechas y Enter (o con su número).
 // `onDone` recibe la elegida (desde 0) o null. `active={false}` deja de escuchar el teclado, por
@@ -49,11 +59,24 @@ export function DialogBox({ lines, onDone, active = true }: { lines: ResolvedLin
     return () => window.clearTimeout(timer);
   }, [line]);
 
+  // Una vez por cuadro de la pantalla se calcula cuántas letras corresponden al tiempo que pasó.
+  // Si se mostró todo de una vez (se tocó para adelantar), `full` corta el ciclo.
   useEffect(() => {
     if (full) return;
-    const timer = window.setTimeout(() => setShown((n) => n + 1), delayAfter(line.text, shown));
-    return () => window.clearTimeout(timer);
-  }, [full, shown, line.text]);
+    const at = timeline(line.text);
+    const from = at[shown - 1] ?? 0;
+    const start = performance.now() - from;
+    let n = shown;
+    let frame = requestAnimationFrame(function tick(now) {
+      const before = n;
+      while (n < at.length && at[n] <= now - start) n++;
+      if (n !== before) setShown(n);
+      if (n < at.length) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+    // `shown` solo marca desde dónde seguir al volver a armar el ciclo; no lo reinicia en cada letra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [full, line.text]);
 
   const advance = useCallback(() => {
     if (!full) return setShown(line.text.length);

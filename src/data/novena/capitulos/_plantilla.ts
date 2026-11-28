@@ -5,12 +5,15 @@ import type { Chapter } from "@/game/novena/types";
 // 2. Dibuja el mapa con letras (leyenda en docs/specs/07-novena-interactiva.md §4).
 // 3. Pon a los personajes en `actors` con su casilla [columna, fila].
 // 4. Escribe los diálogos y arma los pasos en orden.
-// 5. En src/data/novena/chapters.ts, agrega `load` al capítulo para que deje de salir como «Próximamente».
+// 5. En src/data/novena/chapters.ts, agrega `load` al capítulo para que deje de salir como «Próximamente»
+//    y una frase corta de ambientación en `setting` (se ve en la portada mientras carga).
 // 6. Pruébalo con `pnpm dev` en /novena?cap=N (y &paso=id para empezar en un paso).
 //    Si hay errores en el guion, el validador los muestra en la consola del navegador.
 // 7. Corre `pnpm test:novena` antes de subir el capítulo (y después de cualquier cambio):
 //    revisa el guion y lo recorre de punta a punta en escritorio y en celular. No corre solo
 //    con el build, y no hay que escribir pruebas nuevas (spec 07 §3).
+// El mapa se dibuja con bloques de colores. Cuando haya que pasárselo a quien diseña, se le pone
+// `art: "capNN-lugar"` y se corre `pnpm novena:mapas` (spec 07 §4).
 //
 // Esta plantilla trae un ejemplo de cada pieza del motor (banderas, elecciones, objetos, una casa
 // con su puerta, un acompañante, pistas…) y se juega en /novena?cap=plantilla. Al copiarla, borra

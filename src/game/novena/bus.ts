@@ -8,6 +8,14 @@ export type ResolvedLine = { speaker: string | null; text: string; color: number
 export type CarriedItem = { name: string; color: number; hint?: string };
 
 type Events = {
+  /** Cuánto lleva la descarga de las imágenes del capítulo, de 0 a 1. */
+  loadProgress: number;
+  /** No se pudieron descargar estas imágenes: el capítulo no arranca (React ofrece reintentar). */
+  loadError: string[];
+  /** La escena está armada y ya se dibujó una vez: React puede sacar la portada. */
+  ready: void;
+  /** React sacó la portada: empieza la historia (el primer paso). */
+  start: void;
   /**
    * Abre un diálogo. React responde con `dialogDone` al cerrar la última línea: con el número
    * de la respuesta elegida (desde 0) si había elección, o null si no.

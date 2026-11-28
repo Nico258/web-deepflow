@@ -1,16 +1,20 @@
 import * as Phaser from "phaser";
 import type { NovenaBus, ResolvedLine } from "./bus";
+import { fenceRunsVertically, lettersToTiled } from "./greybox";
 import { DIRS, MAIN_MAP, SOLID, allMaps, inZone, manhattan, mapOf, same, toGrid } from "./map";
+import { DEPTH_TOP, MapView, ensureGreybox, tileTextureKey } from "./map-view";
 import { prefersReducedMotion } from "./motion";
 import { caseSets, choicesOf, currentTalk, flagList, matches } from "./rules";
+import { gateGid, imageFiles, tileImageUrl, type TiledMap } from "./tiled";
 import type { Action, Actor, Chapter, Choice, Exit, Flags, HerdConfig, Line, Lighting, Step, Tile } from "./types";
 
 // Motor de un capítulo. Lee el guion (src/data/novena/capitulos/*) y lo vuelve jugable:
 // dibuja el mapa, mueve al jugador por casillas, recorre los pasos y le pide a React
 // que muestre diálogos y objetivos. No sabe nada de ningún capítulo en particular.
 //
-// Mientras no haya arte, todo se dibuja con figuras de colores. Cuando llegue el arte,
-// lo que cambia es drawMap() y makeFigure(); el resto del motor sigue igual.
+// Los mapas se dibujan siempre como mapas de Tiled (map-view.ts): el del arte, si el mapa tiene
+// `art`, o uno armado con bloques de colores a partir de las letras (greybox.ts). Lo que se pisa
+// sale siempre de las letras. Los personajes todavía son figuras de colores (makeFigure).
 
 export const TILE = 16;
 const STEP_MS = 150;
@@ -28,8 +32,8 @@ const FREED_MS = 250;
 /** Cuánto tiempo en un paso sin cumplirlo hasta que su pista (`hint`) aparece sola. */
 const HINT_AFTER_MS = 60_000;
 
-const GROUND: Record<string, number> = { ",": 0xb89c6a, g: 0xb89c6a, _: 0xa9a294, d: 0x8a6239, "#": 0x77736c, "~": 0x3f73a6 };
-const GRASS = 0x6f9a4f;
+/** Profundidades encima de los personajes: la luz, los brillos, lo que flota y las marcas. */
+const DEPTH = { light: DEPTH_TOP, glow: DEPTH_TOP + 1, floating: DEPTH_TOP + 2, mark: DEPTH_TOP + 3, arrow: DEPTH_TOP + 4 };
 
 const LIGHT: Record<Lighting, { color: number; alpha: number }> = {
   day: { color: 0x000000, alpha: 0 },
@@ -59,7 +63,11 @@ type Person = { actor: Actor; map: string; tile: Tile; view: Figure; hidden: boo
 /** `home`: donde la dejaron (al empezar o tras huir); tranquila, pasta cerca de ahí. */
 type Sheep = { tile: Tile; home: Tile; view: Figure; penned: boolean; moving: boolean };
 
-export type SceneOptions = { chapter: Chapter; bus: NovenaBus; startAt?: string };
+/**
+ * `art`: los mapas de Tiled ya descargados, por id de mapa (solo los que tienen `art`; los demás se
+ * arman con el greybox).
+ */
+export type SceneOptions = { chapter: Chapter; bus: NovenaBus; startAt?: string; art?: Record<string, TiledMap> };
 
 /** Estado visible desde las pruebas y la consola (ver NovenaDebug). */
 export type DebugState = {
@@ -115,7 +123,11 @@ export class ChapterScene extends Phaser.Scene {
   private grid: string[][] = [];
   /** Luz de cada mapa: la de su definición, hasta que una acción `lighting` la cambie. */
   private lightingOf = new Map<string, Lighting>();
-  private ground!: Phaser.GameObjects.Graphics;
+  /** Lo que se dibuja de cada mapa. Se arma la primera vez que se entra. */
+  private views = new Map<string, MapView>();
+  private art: Record<string, TiledMap>;
+  /** Imágenes que no se pudieron descargar. */
+  private loadFailed: string[] = [];
   private overlay!: Phaser.GameObjects.Rectangle;
   private glows: Phaser.GameObjects.Image[] = [];
 
@@ -181,6 +193,7 @@ export class ChapterScene extends Phaser.Scene {
     this.chapter = opts.chapter;
     this.bus = opts.bus;
     this.startAt = opts.startAt;
+    this.art = opts.art ?? {};
   }
 
   private get step(): Step | undefined {
@@ -189,14 +202,25 @@ export class ChapterScene extends Phaser.Scene {
 
   // ───────── Montaje ─────────
 
+  /** Descarga las imágenes de los tilesets de los mapas con arte (el greybox se dibuja en memoria). */
+  preload() {
+    const files = new Set(Object.values(this.art).flatMap(imageFiles));
+    for (const file of files) if (!this.textures.exists(tileTextureKey(file))) this.load.image(tileTextureKey(file), tileImageUrl(file));
+    this.load.on(Phaser.Loader.Events.PROGRESS, (p: number) => this.bus.emit("loadProgress", p));
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => this.loadFailed.push(String(file.src)));
+  }
+
   create() {
+    if (this.loadFailed.length) {
+      this.bus.emit("loadError", this.loadFailed);
+      return;
+    }
+    ensureGreybox(this);
     for (const [id, m] of allMaps(this.chapter)) {
       this.grids.set(id, toGrid(m.rows));
       this.lightingOf.set(id, m.lighting);
     }
     this.grid = this.grids.get(MAIN_MAP)!;
-
-    this.ground = this.add.graphics().setDepth(0);
 
     for (const actor of this.chapter.actors) {
       // Los ángeles no llevan nombre encima (se presentan en el diálogo), ni los objetos de decoración.
@@ -219,13 +243,13 @@ export class ChapterScene extends Phaser.Scene {
       const s: Sheep = { tile: [...at], home: [...at], view: this.makeFigure(0xf4f1e8, "sheep"), penned: false, moving: false };
       this.place(s.view, s.tile);
       this.sheep.push(s);
-      const arrow = this.add.triangle(0, 0, 0, -6, 11, 0, 0, 6, 0xf4f1e8).setStrokeStyle(2, 0x10182c).setDepth(1004).setVisible(false);
+      const arrow = this.add.triangle(0, 0, 0, -6, 11, 0, 0, 6, 0xf4f1e8).setStrokeStyle(2, 0x10182c).setDepth(DEPTH.arrow).setVisible(false);
       this.sheepArrows.push(arrow);
     }
     if (this.chapter.herd) this.penDistance = this.measurePenDistance();
 
     // Luz: una capa de color encima del mapa (y un brillo sobre cada fogata, en enterMap).
-    this.overlay = this.add.rectangle(0, 0, TILE, TILE, 0x000000, 0).setOrigin(0).setDepth(1000);
+    this.overlay = this.add.rectangle(0, 0, TILE, TILE, 0x000000, 0).setOrigin(0).setDepth(DEPTH.light);
 
     const cam = this.cameras.main;
     cam.setRoundPixels(true);
@@ -281,7 +305,21 @@ export class ChapterScene extends Phaser.Scene {
         start = i;
       }
     }
-    void this.progress(() => this.goToStep(start));
+    // React muestra la portada del capítulo mientras carga. Cuando la escena ya se dibujó una vez
+    // avisa `ready`, y la historia empieza recién cuando React avisa `start` (al irse la portada).
+    void this.bus.once("start").then(() => this.progress(() => this.goToStep(start)));
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => this.bus.emit("ready"));
+  }
+
+  /** Lo que se dibuja de un mapa: se arma la primera vez que se entra y después se reutiliza. */
+  private viewOf(id: string) {
+    let view = this.views.get(id);
+    if (!view) {
+      const data = this.art[id] ?? lettersToTiled(mapOf(this.chapter, id)?.rows ?? []);
+      view = new MapView(this, `nv-map:${id}`, data);
+      this.views.set(id, view);
+    }
+    return view;
   }
 
   /** Zoom de la cámara: el normal por el de la acción `zoom` (1 si no hubo). */
@@ -313,7 +351,8 @@ export class ChapterScene extends Phaser.Scene {
 
   /** Arma lo que depende del mapa actual: suelo, luz, fogatas, cámara y quién se ve. */
   private enterMap() {
-    this.drawMap();
+    for (const [id, view] of this.views) if (id !== this.mapId) view.setVisible(false);
+    this.viewOf(this.mapId).setVisible(true);
     const mode = this.lightingOf.get(this.mapId) ?? "day";
     const light = LIGHT[mode];
     this.overlay.setSize(this.grid[0].length * TILE, this.grid.length * TILE).setFillStyle(light.color, light.alpha);
@@ -327,7 +366,7 @@ export class ChapterScene extends Phaser.Scene {
         if (c !== "*") return;
         const { x: cx, y: cy } = center([x, y]);
         // Luz suave que se desvanece hacia los bordes; va sobre la capa de noche para iluminar.
-        const glow = this.add.image(cx, cy, this.glowTexture()).setDepth(1001).setTint(0xffa040).setAlpha(0.32);
+        const glow = this.add.image(cx, cy, this.glowTexture()).setDepth(DEPTH.glow).setTint(0xffa040).setAlpha(0.32);
         glow.setDisplaySize(TILE * 8, TILE * 8).setBlendMode(Phaser.BlendModes.ADD);
         const base = glow.scale;
         if (!this.reduceMotion)
@@ -442,6 +481,7 @@ export class ChapterScene extends Phaser.Scene {
   // ───────── Bucle ─────────
 
   update() {
+    this.views.get(this.mapId)?.update(this.time.now);
     this.updateSheepArrows();
     this.placeAlerts();
     if (!this.hintShown && this.step?.hint && !this.done && this.time.now - this.stepStartedAt >= HINT_AFTER_MS) {
@@ -1046,11 +1086,27 @@ export class ChapterScene extends Phaser.Scene {
     void this.progress(() => this.finishStep());
   }
 
+  /**
+   * Cierra la puerta del corral: sus casillas pasan a ser cerca y se dibuja ahí el bloque con la
+   * propiedad `puerta` del mapa (en el greybox, el tramo de cerca que corresponde).
+   */
   private closeGate() {
+    if (this.gateClosed) return;
     const main = this.grids.get(MAIN_MAP)!;
-    for (const [x, y] of this.chapter.herd?.gate ?? []) main[y][x] = "f";
+    const gate = this.chapter.herd?.gate ?? [];
+    for (const [x, y] of gate) main[y][x] = "f";
     this.gateClosed = true;
-    if (this.mapId === MAIN_MAP) this.drawMap();
+    const view = this.viewOf(MAIN_MAP);
+    const data = this.art[MAIN_MAP] ?? lettersToTiled(this.chapter.map.rows);
+    const at = (x: number, y: number) => main[y]?.[x] ?? "#";
+    for (const [x, y] of gate) {
+      const orientation = fenceRunsVertically(at, x, y) ? "vertical" : "horizontal";
+      // Si el arte no trae el bloque de la puerta, va el tramo de cerca del greybox (el validador lo avisa).
+      const own = gateGid(data, orientation);
+      const fallback = lettersToTiled(["f"]);
+      const piece = own ? view.addPiece(own, x * TILE, (y + 1) * TILE) : view.addPiece(gateGid(fallback, orientation)!, x * TILE, (y + 1) * TILE, undefined, undefined, fallback);
+      piece?.setVisible(this.mapId === MAIN_MAP);
+    }
   }
 
   private penAllSheep() {
@@ -1109,7 +1165,7 @@ export class ChapterScene extends Phaser.Scene {
         .text(0, 0, "!", { fontFamily: "monospace", fontSize: "10px", fontStyle: "bold", color: "#ffd84a", stroke: "#2a1d07", strokeThickness: 3 })
         .setOrigin(0.5, 1)
         .setResolution(4);
-      alert = this.add.container(0, 0, [mark]).setDepth(1003);
+      alert = this.add.container(0, 0, [mark]).setDepth(DEPTH.mark);
       if (!this.reduceMotion) this.tweens.add({ targets: mark, y: -2, duration: 450, yoyo: true, repeat: -1, ease: "Sine.inOut" });
       this.alerts.set(p, alert);
     }
@@ -1306,7 +1362,7 @@ export class ChapterScene extends Phaser.Scene {
       x: c.x,
       y: c.y,
       duration: ms,
-      onUpdate: () => view.setDepth(floating ? 1002 : 10 + view.y),
+      onUpdate: () => view.setDepth(floating ? DEPTH.floating : 10 + view.y),
     } as Phaser.Types.Tweens.TweenBuilderConfig);
   }
 
@@ -1402,50 +1458,7 @@ export class ChapterScene extends Phaser.Scene {
     this.drawFacing();
   }
 
-  // ───────── Dibujo provisional (cuadros de colores) ─────────
-
-  private drawMap() {
-    const g = this.ground.clear();
-    this.grid.forEach((row, y) =>
-      row.forEach((c, x) => {
-        const px = x * TILE;
-        const py = y * TILE;
-        g.fillStyle(GROUND[c] ?? GRASS).fillRect(px, py, TILE, TILE);
-        // Pequeña variación en el pasto para que no se vea plano.
-        if (c === "." && (x * 7 + y * 13) % 5 === 0) g.fillStyle(0x618a44).fillRect(px + 5, py + 9, 2, 3).fillRect(px + 9, py + 7, 2, 3);
-        if (c === "#") g.fillStyle(0x8c877f).fillRect(px + 1, py + 1, TILE - 2, 5);
-        if (c === "~") g.fillStyle(0x6b9bc9).fillRect(px + 3, py + 6, 7, 1).fillRect(px + 8, py + 11, 5, 1);
-        if (c === "T") {
-          g.fillStyle(0x6b4a2b).fillRect(px + 6, py + 9, 4, 7);
-          g.fillStyle(0x2f5a2a).fillCircle(px + 8, py + 7, 7);
-          g.fillStyle(0x3d7034).fillCircle(px + 6, py + 5, 3);
-        }
-        if (c === "b") {
-          g.fillStyle(0x3f6e35).fillCircle(px + 8, py + 10, 6);
-          g.fillStyle(0x4f8443).fillCircle(px + 6, py + 8, 2);
-        }
-        if (c === "f") {
-          g.fillStyle(0x8a6239);
-          const h = this.tileAt([x - 1, y]) === "f" || this.tileAt([x + 1, y]) === "f";
-          const v = this.tileAt([x, y - 1]) === "f" || this.tileAt([x, y + 1]) === "f";
-          if (h || !v) g.fillRect(px, py + 6, TILE, 2).fillRect(px, py + 11, TILE, 2);
-          if (v) g.fillRect(px + 6, py, 2, TILE).fillRect(px + 10, py, 2, TILE);
-          g.fillStyle(0x6b4a2b).fillRect(px + 6, py + 4, 4, 11);
-        }
-        if (c === "g") g.lineStyle(1, 0x8a6239, 0.7).strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
-        if (c === "d") {
-          g.fillStyle(0x6b4a2b).fillRect(px + 2, py + 1, TILE - 4, TILE - 1);
-          g.fillStyle(0x8a6239).fillRect(px + 4, py + 3, TILE - 8, TILE - 3);
-          g.fillStyle(0xe8c26a).fillRect(px + TILE - 7, py + 9, 2, 2);
-        }
-        if (c === "*") {
-          g.fillStyle(0x5d5a55).fillCircle(px + 8, py + 9, 6);
-          g.fillStyle(0xe8862a).fillCircle(px + 8, py + 8, 4);
-          g.fillStyle(0xffd36b).fillCircle(px + 8, py + 9, 2);
-        }
-      }),
-    );
-  }
+  // ───────── Figuras provisionales (cuadros de colores) ─────────
 
   private makeFigure(color: number, kind: "person" | "player" | "angel" | "sheep" | "object", name?: string): Figure {
     const parts: Phaser.GameObjects.GameObject[] = [this.add.ellipse(0, 6, 12, 4, 0x000000, 0.25)];
@@ -1479,7 +1492,7 @@ export class ChapterScene extends Phaser.Scene {
 
   private place(view: Figure, t: Tile, floating = false) {
     const c = center(t);
-    view.setPosition(c.x, c.y).setDepth(floating ? 1002 : 10 + c.y);
+    view.setPosition(c.x, c.y).setDepth(floating ? DEPTH.floating : 10 + c.y);
   }
 
   private drawFacing() {
@@ -1529,7 +1542,7 @@ export class ChapterScene extends Phaser.Scene {
 
   private tapMark(t: Tile) {
     const { x, y } = center(t);
-    const mark = this.add.rectangle(x, y, TILE - 2, TILE - 2).setStrokeStyle(1, 0xffffff, 0.9).setDepth(1003);
+    const mark = this.add.rectangle(x, y, TILE - 2, TILE - 2).setStrokeStyle(1, 0xffffff, 0.9).setDepth(DEPTH.mark);
     this.tweens.add({ targets: mark, alpha: 0, scale: 0.6, duration: 450, onComplete: () => mark.destroy() });
   }
 
