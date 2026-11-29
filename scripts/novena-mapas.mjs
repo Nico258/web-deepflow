@@ -6,7 +6,7 @@
 // - public/novena/mapas/<nombre>.json: el mapa que carga el juego, con los bloques de colores (greybox).
 //   Si ese archivo ya tiene arte (usa otro tileset), no se toca.
 // - docs/novena/diseno/09-mapas/<nombre>/<nombre>.tmx: el mapa de partida para quien diseña, con las
-//   capas de la guía de arte y los bloques de colores. Se abre en Tiled.
+//   capas de la guía de arte y los bloques de colores. Se abre en Tiled. Si ya usa otro tileset, tampoco se toca.
 // - docs/novena/diseno/01-tiles/greybox.png: los bloques de colores, para que el .tmx los encuentre.
 // Las carpetas de docs/novena/diseno/ son las mismas de la carpeta compartida con quien diseña: se suben tal cual.
 //
@@ -67,7 +67,11 @@ for (const file of readdirSync(chaptersDir).filter((f) => f.endsWith(".ts")).sor
       console.log(`  · ${relative(root, json)} ya tiene arte: no se toca.`);
     else write(json, toJson(tiled));
 
-    write(join(kitDir, "09-mapas", map.art, `${map.art}.tmx`), toTmx(tiled, "../../01-tiles/greybox.png"));
+    // Lo mismo con el .tmx: si quien diseña ya le puso su tileset (una imagen o un .tsx), es su trabajo.
+    const tmx = join(kitDir, "09-mapas", map.art, `${map.art}.tmx`);
+    const sources = existsSync(tmx) ? [...readFileSync(tmx, "utf8").matchAll(/\bsource="([^"]*)"/g)].map((m) => m[1]) : [];
+    if (sources.some((s) => !s.endsWith("greybox.png"))) console.log(`  · ${relative(root, tmx)} ya tiene arte: no se toca.`);
+    else write(tmx, toTmx(tiled, "../../01-tiles/greybox.png"));
   }
 }
 if (!count) console.log("Ningún mapa tiene `art`: no hay nada que armar.");
