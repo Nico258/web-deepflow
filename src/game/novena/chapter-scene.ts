@@ -35,6 +35,13 @@ const HINT_AFTER_MS = 60_000;
 /** Profundidades encima de los personajes: la luz, los brillos, lo que flota y las marcas. */
 const DEPTH = { light: DEPTH_TOP, glow: DEPTH_TOP + 1, floating: DEPTH_TOP + 2, mark: DEPTH_TOP + 3, arrow: DEPTH_TOP + 4 };
 
+/**
+ * Profundidad de quien camina, por sus pies (el borde de abajo de su casilla), igual que las piezas
+ * de la capa `objetos` de Tiled. Medio punto más, para quedar encima de lo que está en su misma fila
+ * (una flor, una alfombra) y debajo de lo que baja más (el tronco de un árbol en la fila de abajo).
+ */
+const footDepth = (centerY: number) => 10 + centerY + TILE / 2 + 0.5;
+
 const LIGHT: Record<Lighting, { color: number; alpha: number }> = {
   day: { color: 0x000000, alpha: 0 },
   night: { color: 0x0a1430, alpha: 0.58 },
@@ -573,7 +580,7 @@ export class ChapterScene extends Phaser.Scene {
       x: c.x,
       y: c.y,
       duration: STEP_MS,
-      onUpdate: () => this.player.setDepth(10 + this.player.y),
+      onUpdate: () => this.player.setDepth(footDepth(this.player.y)),
       onComplete: () => {
         this.moving = false;
         this.afterPlayerMove();
@@ -1057,7 +1064,7 @@ export class ChapterScene extends Phaser.Scene {
       x: c.x,
       y: c.y,
       duration: SHEEP_STEP_MS,
-      onUpdate: () => s.view.setDepth(10 + s.view.y),
+      onUpdate: () => s.view.setDepth(footDepth(s.view.y)),
       onComplete: () => {
         s.moving = false;
         const herd = this.chapter.herd!;
@@ -1362,7 +1369,7 @@ export class ChapterScene extends Phaser.Scene {
       x: c.x,
       y: c.y,
       duration: ms,
-      onUpdate: () => view.setDepth(floating ? DEPTH.floating : 10 + view.y),
+      onUpdate: () => view.setDepth(floating ? DEPTH.floating : footDepth(view.y)),
     } as Phaser.Types.Tweens.TweenBuilderConfig);
   }
 
@@ -1492,7 +1499,7 @@ export class ChapterScene extends Phaser.Scene {
 
   private place(view: Figure, t: Tile, floating = false) {
     const c = center(t);
-    view.setPosition(c.x, c.y).setDepth(floating ? DEPTH.floating : 10 + c.y);
+    view.setPosition(c.x, c.y).setDepth(floating ? DEPTH.floating : footDepth(c.y));
   }
 
   private drawFacing() {
