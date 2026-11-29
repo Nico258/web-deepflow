@@ -1,6 +1,6 @@
 // Carga de un capítulo (spec 07 §2): el motor (Phaser), el guion y los mapas de Tiled con arte.
-// Cada cosa se descarga una sola vez y queda guardada: lo que se precargó al elegir un capítulo en el
-// mapa ya está listo al tocar «Jugar». No importa Phaser: el motor se trae con import() recién aquí.
+// Cada cosa se descarga una sola vez y queda guardada (en desarrollo, salvo el guion y los mapas):
+// lo que se precargó al elegir un capítulo en el mapa ya está listo al tocar «Jugar». No importa Phaser: el motor se trae con import() recién aquí.
 
 import { allMaps } from "./map";
 import { artMapUrl, imageFiles, tileImageUrl, type TiledMap } from "./tiled";
@@ -8,9 +8,14 @@ import type { Chapter, ChapterInfo } from "./types";
 
 type Engine = typeof import("./chapter-scene");
 
+const DEV = process.env.NODE_ENV !== "production";
+
 /** Lo ya pedido, por llave. Si una descarga falla se olvida, para poder reintentar. */
 const cache = new Map<string, Promise<unknown>>();
 function once<T>(key: string, load: () => Promise<T>): Promise<T> {
+  // En desarrollo, el guion y los mapas se vuelven a leer en cada partida: así, al editar un
+  // capítulo o exportar un mapa de nuevo, el cambio se ve al jugar otra vez sin recargar la página.
+  if (DEV && (key.startsWith("chapter:") || key.startsWith("art:"))) return load();
   let p = cache.get(key) as Promise<T> | undefined;
   if (!p) {
     p = load();
