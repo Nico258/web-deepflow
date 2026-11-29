@@ -15,3 +15,4 @@ AGENTS.md
 # Pruebas de Playwright
 /test-results/
 /playwright-report/
+.vercel
