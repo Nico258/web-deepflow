@@ -610,6 +610,17 @@ dialog.nv-modal::backdrop{background:#0b1020cc}
 .nv-menu .nv-modal-actions{display:grid;gap:10px}
 .nv-menu-note{margin:0;font-size:14px;line-height:1.45;color:#9fb0cc;text-wrap:pretty}
 .nv-modal-actions{display:flex;flex-wrap:wrap;gap:10px}
+/* Portada del capítulo: se ve mientras carga y se desvanece al empezar (game-view.tsx) */
+.nv-cover{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 38%,#1b2a4d 0%,#0b1020 70%);color:var(--nv-cream);transition:opacity .35s ease}
+.nv-cover.is-leaving{opacity:0;pointer-events:none}
+.nv-cover .nv-kicker{color:var(--nv-gold)}
+.nv-cover-title{margin:0;font:700 clamp(32px,9vw,52px)/1.05 var(--font-pixel),monospace;text-shadow:0 3px 0 #000a}
+.nv-cover-setting{margin:0;max-width:30ch;font:500 17px/1.4 var(--font-pixel),monospace;color:var(--nv-sand)}
+.nv-cover-bar{width:min(180px,60%);height:4px;margin-top:22px;border-radius:2px;background:#ffffff1f;overflow:hidden}
+.nv-cover-bar span{display:block;height:100%;background:var(--nv-gold);transform-origin:left;transition:transform .3s ease-out}
+.nv-cover-error{display:grid;justify-items:center;gap:14px;margin-top:18px;max-width:34ch}
+.nv-cover-error p{margin:0;font-size:16px;line-height:1.45;color:#e9e2cf}
+.nv-cover-error .nv-modal-actions{justify-content:center}
 .nv-ending .nv-kicker{color:var(--nv-gold)}
 .nv-ending h2{margin:0;font:700 32px/1.1 var(--font-pixel),monospace}
 .nv-ending blockquote{margin:0;padding:14px 16px;background:#ffffff0d;border-left:4px solid var(--nv-gold);border-radius:4px}

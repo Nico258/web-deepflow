@@ -8,6 +8,9 @@ import type { Chapter } from "@/game/novena/types";
 const chapter: Chapter = {
   map: {
     lighting: "night",
+    // Mapa de Tiled con el arte: public/novena/mapas/cap08-campos.json. Mientras no llegue el del diseño,
+    // es el de bloques de colores que arma `pnpm novena:mapas` a partir de estas letras.
+    art: "cap08-campos",
     // Campos a las afueras de Belén. El corral está a la izquierda, la fogata en el centro
     // y el camino a Belén sale por la derecha. Leyenda de letras en la spec 07 §4.
     rows: [

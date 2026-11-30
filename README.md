@@ -17,6 +17,8 @@ Para compilar una versión de producción, ejecuta `pnpm build`; para servirla, 
 
 Si cambias algo de la novena «Camino a Belén» (`/novena`), corre también `pnpm test:novena` antes de subir el cambio: valida los capítulos y los recorre de punta a punta en escritorio y en celular. No se ejecuta solo con el build. La primera vez hay que instalar el navegador de las pruebas con `pnpm exec playwright install chromium`, o usar uno ya instalado con `PW_CHANNEL=msedge` (ver `docs/specs/07-novena-interactiva.md` §3).
 
+Para armar los mapas de Tiled de la novena a partir de los mapas en letras, y el archivo de partida que se le pasa a quien diseña, ejecuta `pnpm novena:mapas` (requiere Node.js 22.6 o posterior; ver la spec 07 §4).
+
 ## Estructura
 
 - `src/app`: rutas y estilos globales.
@@ -27,8 +29,13 @@ Si cambias algo de la novena «Camino a Belén» (`/novena`), corre también `pn
 - `src/data`: contenido de los doce sellos y sus versículos (Nueva Traducción Viviente, © Tyndale House Foundation; la web muestra ese aviso junto a cada versículo).
 - `src/data/themes.ts`: paletas completas del pasaporte (borde, tinta, papel, líneas y acentos).
 - `src/data/badges.ts` y `src/components/badge-icon.tsx`: las imágenes de «Tus gustos» (hasta 2 por pasaporte).
+- `src/app/novena`, `src/components/novena`, `src/game/novena` y `src/data/novena`: la novena «Camino a Belén» (página, interfaz, motor del juego y capítulos).
+- `public/novena/mapas` y `public/novena/tiles`: mapas de Tiled de la novena y las imágenes de sus tilesets.
+- `scripts/novena-mapas.mjs`: arma esos mapas (`pnpm novena:mapas`). Deja en `docs/novena/diseno` el material de partida para quien diseña.
+- `tests/novena`: pruebas automáticas de la novena (`pnpm test:novena`).
 - `pasaporte-specs.md`: especificaciones funcionales de la actividad.
 - `docs/specs/01-pagina-principal.md`: alcance de la página principal.
+- `docs/specs/07-novena-interactiva.md`: la novena: motor, formato de un capítulo, mapas, arte y plan de trabajo.
 
 La página principal vive en `/`, la presentación del grupo en `/quienes-somos` y el pasaporte en `/cedula-del-cielo`. El pasaporte se dibuja en un lienzo fijo de 750 × 1500 px (constante `PASSPORT_H` en `passport-app.tsx`) que se escala a la pantalla, así la vista previa y la imagen exportada son idénticas.
 

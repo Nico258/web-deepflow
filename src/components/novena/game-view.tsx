@@ -5,12 +5,13 @@ import { ArrowLeft, ArrowRight, ArrowCounterClockwise, Lightbulb, List } from "@
 import { Modal } from "@/components/modal";
 import { DialogBox } from "@/components/novena/dialog-box";
 import { NovenaBus, type CarriedItem, type ResolvedLine } from "@/game/novena/bus";
+import { prefersReducedMotion } from "@/game/novena/motion";
+import { loadChapter, loadChapterArt, loadEngine } from "@/game/novena/preload";
 import type { Chapter, ChapterInfo } from "@/game/novena/types";
 import { chapterLabel } from "@/data/novena/chapters";
 
 type Props = {
   info: ChapterInfo;
-  chapter: Chapter;
   /** Solo en desarrollo: id del paso donde empezar. */
   startAt?: string;
   next?: ChapterInfo;
@@ -21,13 +22,26 @@ type Props = {
 
 // Pantalla completa del capítulo: el lienzo de Phaser y, encima, la interfaz en React
 // (barra superior, objetivo con su pista, lo que lleva el jugador, diálogos, menú de pausa y cierre).
+//
+// Al entrar se ve la portada del capítulo (número, título y una frase de ambientación) mientras se
+// descarga lo que falte: el motor, el guion, los mapas y sus imágenes. Dura lo que tarde la carga, con
+// un mínimo para que no parpadee, y la historia empieza cuando se va. Si algo no se puede descargar,
+// la portada ofrece reintentar.
 // Las ventanas usan <dialog> nativo (components/modal.tsx): atrapan el foco y se cierran con
 // Escape o «atrás».
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 /** Cuánto se ve la pista de un objeto antes de cerrarse sola. */
 const TIP_MS = 5000;
-export function GameView({ info, chapter, startAt, next, onExit, onComplete, onPlay }: Props) {
+/** Lo mínimo que se ve la portada: al entrar al capítulo y al empezarlo de nuevo. */
+const COVER_MIN_MS = 1200;
+const COVER_AGAIN_MS = 700;
+/** Lo que tarda la portada en desvanecerse (igual que en globals.css). */
+const COVER_FADE_MS = 350;
+
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, Math.max(0, ms)));
+
+export function GameView({ info, startAt, next, onExit, onComplete, onPlay }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [bus] = useState(() => new NovenaBus());
   const [dialog, setDialog] = useState<{ id: number; lines: ResolvedLine[] } | null>(null);
@@ -44,6 +58,12 @@ export function GameView({ info, chapter, startAt, next, onExit, onComplete, onP
   /** Menú de pausa abierto: el juego se detiene. */
   const [menuOpen, setMenuOpen] = useState(false);
   const [round, setRound] = useState(0);
+  const [chapter, setChapter] = useState<Chapter | null>(null);
+  /** La portada: mientras carga (`loading`), mientras se va (`leaving`) y ya jugando (`playing`). */
+  const [phase, setPhase] = useState<"loading" | "leaving" | "playing">("loading");
+  /** Cuánto lleva la carga, de 0 a 1. */
+  const [progress, setProgress] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const onCompleteRef = useRef(onComplete);
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -53,7 +73,24 @@ export function GameView({ info, chapter, startAt, next, onExit, onComplete, onP
     let cancelled = false;
     let stop: (() => void) | undefined;
     let dialogs = 0;
+    const shownAt = performance.now();
+    const fail = () => !cancelled && setLoadFailed(true);
     const offs = [
+      // Primero el motor y el guion (hasta la mitad de la barra) y después las imágenes de los mapas.
+      bus.on("loadProgress", (p) => setProgress(0.5 + p * 0.45)),
+      bus.on("loadError", fail),
+      bus.on("ready", async () => {
+        setProgress(1);
+        // La fuente de los diálogos ya se pidió con la portada (que la usa): se espera a que llegue.
+        await Promise.race([document.fonts?.ready, wait(3000)]);
+        await wait((round === 0 ? COVER_MIN_MS : COVER_AGAIN_MS) - (performance.now() - shownAt));
+        if (cancelled) return;
+        setPhase("leaving");
+        if (!prefersReducedMotion()) await wait(COVER_FADE_MS);
+        if (cancelled) return;
+        setPhase("playing");
+        bus.emit("start");
+      }),
       bus.on("dialog", (lines) => setDialog({ id: ++dialogs, lines })),
       bus.on("objective", setObjective),
       bus.on("items", setItems),
@@ -63,11 +100,33 @@ export function GameView({ info, chapter, startAt, next, onExit, onComplete, onP
         onCompleteRef.current(info.slug);
       }),
     ];
-    // Phaser solo existe en el navegador: se carga aquí y no al importar el componente.
-    void import("@/game/novena/chapter-scene").then(({ startChapter }) => {
-      if (cancelled || !hostRef.current) return;
-      stop = startChapter(hostRef.current, { chapter, bus, startAt: round === 0 ? startAt : undefined });
-    });
+    // Phaser solo existe en el navegador: se carga aquí y no al importar el componente. Si se
+    // precargó al elegir el capítulo en el mapa, ya está.
+    void (async () => {
+      try {
+        const [engine, loaded] = await Promise.all([loadEngine(), loadChapter(info)]);
+        if (cancelled) return;
+        setProgress(0.3);
+        const art = await loadChapterArt(loaded);
+        if (cancelled || !hostRef.current) return;
+        // En desarrollo, el validador avisa en la consola de errores del guion y del arte (spec 07 §3).
+        if (process.env.NODE_ENV !== "production" && round === 0) {
+          const { validateChapter, validateArt } = await import("@/game/novena/validate");
+          const label = chapterLabel(info);
+          for (const { errors, warnings } of [validateChapter(loaded), validateArt(loaded, art)]) {
+            errors.forEach((e) => console.error(`[novena] ${label}: ${e}`));
+            warnings.forEach((w) => console.warn(`[novena] ${label}: ${w}`));
+          }
+        }
+        if (cancelled || !hostRef.current) return;
+        setChapter(loaded);
+        setProgress(0.5);
+        stop = engine.startChapter(hostRef.current, { chapter: loaded, bus, startAt: round === 0 ? startAt : undefined, art });
+      } catch (e) {
+        console.warn("[novena] No se pudo cargar el capítulo", e);
+        fail();
+      }
+    })();
     return () => {
       cancelled = true;
       offs.forEach((off) => off());
@@ -81,8 +140,11 @@ export function GameView({ info, chapter, startAt, next, onExit, onComplete, onP
       setTip(null);
       setHint({ text: null, show: false });
       setFinished(false);
+      setPhase("loading");
+      setProgress(0);
+      setLoadFailed(false);
     };
-  }, [bus, chapter, info.slug, startAt, round]);
+  }, [bus, info, startAt, round]);
 
   // Le dice al juego cuánto ocupan arriba la barra, el objetivo y lo que lleva el jugador, para que
   // la cámara no deje al jugador (ni el borde del mapa) debajo. Mientras no se ven (en un diálogo),
@@ -140,13 +202,13 @@ export function GameView({ info, chapter, startAt, next, onExit, onComplete, onP
 
   // Escape abre el menú (dentro del menú, Escape lo cierra: eso lo hace el <dialog>).
   useEffect(() => {
-    if (menuOpen || finished) return;
+    if (menuOpen || finished || phase !== "playing") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.repeat && !tip) setMenuOpen(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen, finished, tip]);
+  }, [menuOpen, finished, tip, phase]);
 
   const closeDialog = useCallback(
     (choice: number | null) => {
@@ -224,6 +286,38 @@ export function GameView({ info, chapter, startAt, next, onExit, onComplete, onP
 
       {dialog && <DialogBox key={dialog.id} lines={dialog.lines} onDone={closeDialog} active={!menuOpen} />}
 
+      {phase !== "playing" && (
+        <div className={`nv-cover${phase === "leaving" ? " is-leaving" : ""}`}>
+          <p className="nv-kicker">{chapterLabel(info)}</p>
+          <h2 className="nv-cover-title">{info.title}</h2>
+          {info.setting && <p className="nv-cover-setting">{info.setting}</p>}
+          {loadFailed ? (
+            <div className="nv-cover-error" role="alert">
+              <p>No se pudo cargar el capítulo. Revisa tu conexión e inténtalo de nuevo.</p>
+              <div className="nv-modal-actions">
+                <button type="button" className="nv-btn nv-btn--primary" onClick={() => setRound((r) => r + 1)}>
+                  <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" /> Reintentar
+                </button>
+                <button type="button" className="nv-btn" onClick={onExit}>
+                  <ArrowLeft size={16} weight="bold" aria-hidden="true" /> Volver al mapa
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="nv-cover-bar"
+              role="progressbar"
+              aria-label="Cargando el capítulo"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+            >
+              <span style={{ transform: `scaleX(${progress})` }} />
+            </div>
+          )}
+        </div>
+      )}
+
       {menuOpen && (
         <Modal className="nv-modal nv-menu" aria-labelledby="nv-menu-title" onClose={() => setMenuOpen(false)}>
           <h2 id="nv-menu-title">Pausa</h2>
@@ -272,7 +366,7 @@ export function GameView({ info, chapter, startAt, next, onExit, onComplete, onP
         </Modal>
       )}
 
-      {finished && (
+      {finished && chapter && (
         // Solo se cierra con sus botones; Escape o «atrás» vuelven al mapa.
         <Modal className="nv-modal nv-ending" aria-labelledby="nv-ending-title" dismissible={false} onClose={onExit}>
             <p className="nv-kicker">{chapterLabel(info)} completado</p>

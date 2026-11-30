@@ -8,7 +8,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
-    "test:novena": "playwright test"
+    "test:novena": "playwright test",
+    "novena:mapas": "node scripts/novena-mapas.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

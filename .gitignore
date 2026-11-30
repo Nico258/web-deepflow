@@ -9,6 +9,10 @@ build/
 next-env.d.ts
 .claude/
 
+# Lo genera `next dev` en cada arranque
+AGENTS.md
+
 # Pruebas de Playwright
 /test-results/
 /playwright-report/
+.vercel

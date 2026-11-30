@@ -2,6 +2,7 @@ import type { ChapterInfo } from "@/game/novena/types";
 
 // Los capítulos de la novena, en orden. `mapAt` es la posición del lugar en el mapa general
 // (en porcentaje del ancho y del alto). Un capítulo sin `load` sale como «Próximamente».
+// `setting` es la frase de la portada que se ve mientras carga el capítulo.
 
 export const novena = {
   title: "Camino a Belén",
@@ -88,6 +89,7 @@ export const chapters: ChapterInfo[] = [
     playAs: "Eliel, un pastor joven",
     passage: "Lucas 2:8-15",
     summary: "Una noche fría cuidando ovejas… hasta que el cielo se ilumina.",
+    setting: "Las colinas de Belén, en el turno de la noche",
     mapAt: { x: 64, y: 86 },
     load: () => import("./capitulos/08-pastores").then((m) => m.default),
   },

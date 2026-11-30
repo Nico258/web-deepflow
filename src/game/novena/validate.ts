@@ -5,6 +5,7 @@
 
 import { DIRS, LETTERS, MAIN_MAP, SOLID, allMaps, inZone, mapOf, same, toGrid } from "./map";
 import { caseSets, dialogChain, flagList, talkCases } from "./rules";
+import { LAYERS, fileName, gateGid, isGreybox, solidCells, tileLayers, type TiledMap } from "./tiled";
 import type { Action, Chapter, Condition, Tile, Zone } from "./types";
 
 export type ChapterReport = {
@@ -388,5 +389,60 @@ export function validateChapter(chapter: Chapter): ChapterReport {
   const { verse, reference, reflection } = chapter.ending;
   if (!verse.trim() || !reference.trim() || !reflection.trim()) errors.push("Cierre: faltan el versículo, la referencia o la pregunta.");
 
+  return { errors, warnings };
+}
+
+/**
+ * Revisa los mapas de Tiled con arte de un capítulo (por id de mapa) contra sus mapas en letras:
+ * el formato que el juego puede leer (guía de arte §7) y, sobre todo, que lo sólido quede en las mismas
+ * casillas. Las letras mandan en lo que se pisa; si el arte no calza, se ve una roca que se atraviesa
+ * o un camino que no se puede pisar.
+ */
+export function validateArt(chapter: Chapter, art: Record<string, TiledMap>): ChapterReport {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  for (const [id, data] of Object.entries(art)) {
+    const m = mapOf(chapter, id);
+    if (!m) continue;
+    const name = `Arte «${m.art ?? id}»`;
+    const before = errors.length;
+    const grid = toGrid(m.rows);
+    const width = grid[0]?.length ?? 0;
+    const height = grid.length;
+    if (data.infinite) errors.push(`${name}: es un mapa infinito; en Tiled, Mapa → Propiedades del mapa → desmarca «Infinito».`);
+    if (data.orientation && data.orientation !== "orthogonal") errors.push(`${name}: la orientación tiene que ser ortogonal.`);
+    if (data.tilewidth !== 16 || data.tileheight !== 16) errors.push(`${name}: las casillas son de ${data.tilewidth} × ${data.tileheight}; tienen que ser de 16 × 16.`);
+    if (data.width !== width || data.height !== height) errors.push(`${name}: mide ${data.width} × ${data.height} casillas y el mapa en letras, ${width} × ${height}.`);
+    for (const ts of data.tilesets) {
+      if (ts.source) errors.push(`${name}: el tileset «${fileName(ts.source)}» no está incrustado. En Tiled, al agregarlo, marca «Incrustar en el mapa».`);
+      else if (ts.image && (ts.tilewidth !== 16 || ts.tileheight !== 16)) errors.push(`${name}: el tileset «${ts.name}» tiene bloques de ${ts.tilewidth} × ${ts.tileheight}; tienen que ser de 16 × 16.`);
+    }
+    for (const layer of data.layers) {
+      if (layer.type === "group") warnings.push(`${name}: la capa «${layer.name}» es un grupo; el juego no lee las capas que tiene adentro.`);
+      else if (!(LAYERS as readonly string[]).includes(layer.name)) warnings.push(`${name}: la capa «${layer.name}» no es de las que lee el juego (${LAYERS.join(", ")}); no se va a ver.`);
+      if (layer.encoding || layer.compression) errors.push(`${name}: la capa «${layer.name}» está comprimida; en Tiled, Mapa → Propiedades del mapa → Formato de capa: CSV.`);
+    }
+    if (!tileLayers(data, "suelo").length) errors.push(`${name}: falta la capa «suelo».`);
+    if (errors.length > before) continue;
+
+    // Lo sólido: casillas donde el arte y las letras no coinciden. La puerta del corral se pisa
+    // mientras está abierta, así que en el arte va abierta.
+    const solid = solidCells(data);
+    const extra: Tile[] = [];
+    const missing: Tile[] = [];
+    grid.forEach((row, y) =>
+      row.forEach((c, x) => {
+        const art = solid.has(y * width + x);
+        if (art && !SOLID.has(c)) extra.push([x, y]);
+        if (!art && SOLID.has(c)) missing.push([x, y]);
+      }),
+    );
+    const list = (tiles: Tile[]) => tiles.slice(0, 12).map((t) => `[${t[0]}, ${t[1]}]`).join(", ") + (tiles.length > 12 ? ` y ${tiles.length - 12} más` : "");
+    const regen = m.art && data.tilesets.every((ts) => isGreybox(ts.image)) ? " Si cambiaste el mapa en letras, vuelve a armarlo con `pnpm novena:mapas`." : "";
+    if (extra.length) errors.push(`${name}: hay algo sólido donde el mapa en letras se pisa: ${list(extra)}.${regen}`);
+    if (missing.length) errors.push(`${name}: falta algo sólido (o la propiedad \`solido\`) donde el mapa en letras no se pisa: ${list(missing)}.${regen}`);
+    if (id === MAIN_MAP && chapter.herd?.gate.length && gateGid(data, "vertical") === undefined && gateGid(data, "horizontal") === undefined)
+      warnings.push(`${name}: ningún bloque tiene la propiedad \`puerta\`; al cerrar el corral se va a ver la cerca de colores.`);
+  }
   return { errors, warnings };
 }

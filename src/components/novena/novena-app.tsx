@@ -4,12 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Play, ArrowCounterClockwise } from "@phosphor-icons/react";
 import { GameView } from "@/components/novena/game-view";
 import { chapterLabel, chapters } from "@/data/novena/chapters";
-import type { Chapter, ChapterInfo } from "@/game/novena/types";
+import { prefetchChapter } from "@/game/novena/preload";
+import type { ChapterInfo } from "@/game/novena/types";
 import { useNovenaProgress } from "@/hooks/use-novena-progress";
 
 const main = chapters.filter((c) => !c.bonus);
 
-type Playing = { info: ChapterInfo; chapter: Chapter; startAt?: string };
+type Playing = { info: ChapterInfo; startAt?: string };
+
+/** Si se pasa de un capítulo a otro en el mapa, se espera este rato antes de precargar el elegido. */
+const PREFETCH_DELAY_MS = 150;
 
 /** Solo en desarrollo: /novena?cap=plantilla juega `_plantilla.ts`, sin guardarla como completada. */
 const PLANTILLA: ChapterInfo | undefined =
@@ -23,41 +27,38 @@ const PLANTILLA: ChapterInfo | undefined =
         playAs: "Personaje",
         passage: "—",
         summary: "La plantilla de capítulos, para probar el motor.",
+        setting: "Un mapa de prueba",
         mapAt: { x: 0, y: 0 },
         load: () => import("@/data/novena/capitulos/_plantilla").then((m) => m.default),
       };
 
 // Mapa de capítulos y, al elegir uno, el juego a pantalla completa.
 // Nada se bloquea: la estrella solo marca el primer capítulo sin completar.
+// Al elegir un capítulo en el mapa (o al pasar sobre «Jugar») se empieza a descargar en segundo plano,
+// para que al jugar ya esté listo (preload.ts). La carga en sí la muestra la portada del juego.
 export function NovenaApp() {
   const { ready, completed, complete } = useNovenaProgress();
   const [selected, setSelected] = useState<ChapterInfo | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
-  const [loading, setLoading] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
+  const prefetchTimer = useRef<number | undefined>(undefined);
 
   const doneCount = main.filter((c) => completed[c.slug]).length;
   // La estrella va al primer capítulo jugable sin completar (los «Próximamente» se saltan).
   const nextUp = [...main, ...chapters.filter((c) => c.bonus)].find((c) => c.load && !completed[c.slug]) ?? null;
 
-  const play = useCallback(async (info: ChapterInfo, startAt?: string) => {
+  const play = useCallback((info: ChapterInfo, startAt?: string) => {
     if (!info.load) return;
-    setLoading(true);
-    try {
-      const chapter = await info.load();
-      // En desarrollo, el validador avisa en la consola de errores del guion (spec 07 §3).
-      if (process.env.NODE_ENV !== "production") {
-        const { validateChapter } = await import("@/game/novena/validate");
-        const { errors, warnings } = validateChapter(chapter);
-        errors.forEach((e) => console.error(`[novena] ${chapterLabel(info)}: ${e}`));
-        warnings.forEach((w) => console.warn(`[novena] ${chapterLabel(info)}: ${w}`));
-      }
-      setSelected(info);
-      setPlaying({ info, chapter, startAt });
-    } finally {
-      setLoading(false);
-    }
+    setSelected(info);
+    setPlaying({ info, startAt });
   }, []);
+
+  /** Precarga un capítulo jugable; si se elige otro enseguida, solo el último. */
+  const prefetch = (info: ChapterInfo) => {
+    window.clearTimeout(prefetchTimer.current);
+    if (info.load) prefetchTimer.current = window.setTimeout(() => prefetchChapter(info), PREFETCH_DELAY_MS);
+  };
+  useEffect(() => () => window.clearTimeout(prefetchTimer.current), []);
 
   // Atajo de desarrollo (spec 07 §3): /novena?cap=8&paso=volver, o ?cap=plantilla
   useEffect(() => {
@@ -66,12 +67,13 @@ export function NovenaApp() {
     const cap = params.get("cap");
     const info = cap === "plantilla" ? PLANTILLA : chapters.find((c) => String(c.number) === cap);
     if (!info) return;
-    const timer = window.setTimeout(() => void play(info, params.get("paso") ?? undefined), 0);
+    const timer = window.setTimeout(() => play(info, params.get("paso") ?? undefined), 0);
     return () => window.clearTimeout(timer);
   }, [play]);
 
   const select = (info: ChapterInfo) => {
     setSelected(info);
+    prefetch(info);
     requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   };
 
@@ -82,12 +84,11 @@ export function NovenaApp() {
       <GameView
         key={playing.info.slug}
         info={playing.info}
-        chapter={playing.chapter}
         startAt={playing.startAt}
         next={isTemplate ? undefined : chapters[i + 1]}
         onExit={() => setPlaying(null)}
         onComplete={isTemplate ? () => {} : complete}
-        onPlay={(info) => void play(info)}
+        onPlay={(info) => play(info)}
       />
     );
   }
@@ -163,14 +164,20 @@ export function NovenaApp() {
           </div>
         </dl>
         {current.load ? (
-          <button type="button" className="nv-btn nv-btn--primary nv-play" onClick={() => void play(current)} disabled={loading}>
+          <button
+            type="button"
+            className="nv-btn nv-btn--primary nv-play"
+            onClick={() => play(current)}
+            onPointerEnter={() => prefetch(current)}
+            onFocus={() => prefetch(current)}
+          >
             {completed[current.slug] ? (
               <>
                 <ArrowCounterClockwise size={18} weight="bold" aria-hidden="true" /> Jugar de nuevo
               </>
             ) : (
               <>
-                <Play size={18} weight="fill" aria-hidden="true" /> {loading ? "Cargando…" : "Jugar"}
+                <Play size={18} weight="fill" aria-hidden="true" /> Jugar
               </>
             )}
           </button>

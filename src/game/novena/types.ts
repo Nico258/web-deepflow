@@ -105,8 +105,13 @@ export type Step = {
  */
 export type Exit = { at: Tile; to: string; arrive: Tile; when?: Condition; closed?: string };
 
-/** Un mapa en texto (spec 07 §4), con su luz y sus salidas a otros mapas. */
-export type GameMap = { rows: string[]; lighting: Lighting; exits?: Exit[] };
+/**
+ * Un mapa en texto (spec 07 §4), con su luz y sus salidas a otros mapas.
+ * `art`: el nombre del mapa de Tiled con el arte (`public/novena/mapas/<art>.json`). Sin `art`, el mapa
+ * se dibuja con bloques de colores. Las letras siguen mandando en lo que se pisa: el validador revisa que
+ * lo sólido del arte calce con ellas.
+ */
+export type GameMap = { rows: string[]; lighting: Lighting; exits?: Exit[]; art?: string };
 
 export type Actor = {
   id: string;
@@ -202,6 +207,8 @@ export type ChapterInfo = {
   playAs: string;
   passage: string;
   summary: string;
+  /** Frase corta de ambientación para la portada del capítulo («Las colinas de Belén, en el turno de la noche»). */
+  setting?: string;
   /** Posición del lugar en el mapa general, en porcentaje. */
   mapAt: { x: number; y: number };
   /** Carga el guion del capítulo. Si no existe, el capítulo sale como «Próximamente». */

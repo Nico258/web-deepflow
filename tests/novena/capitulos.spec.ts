@@ -1,13 +1,18 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { chapterLabel, chapters } from "@/data/novena/chapters";
 import type { NovenaDebug } from "@/game/novena/chapter-scene";
+import { allMaps } from "@/game/novena/map";
+import type { TiledMap } from "@/game/novena/tiled";
 import type { Chapter, ChapterInfo } from "@/game/novena/types";
-import { validateChapter } from "@/game/novena/validate";
+import { validateArt, validateChapter } from "@/game/novena/validate";
 
 // Pruebas de todos los capítulos jugables (los que tienen `load` en chapters.ts).
 // No hay que escribir nada nuevo al agregar un capítulo: entra solo.
 //
-// 1. «El guion es válido»: corre el validador (sin navegador, en menos de un segundo).
+// 1. «El guion es válido»: corre el validador (sin navegador, en menos de un segundo), también sobre
+//    los mapas de Tiled con arte (public/novena/mapas): lo sólido tiene que calzar con las letras.
 // 2. «Se juega de punta a punta»: abre el capítulo y lo recorre sin jugarlo de verdad.
 //    Cierra los diálogos al instante (con toques en el celular y con Enter en el computador).
 //    Si un diálogo pide elegir, la primera vez elige la primera respuesta, la segunda vez la
@@ -15,6 +20,7 @@ import { validateChapter } from "@/game/novena/validate";
 //    En cada paso, toca de verdad a la persona con quien hay que hablar (en `flags`, a quien marca una bandera
 //    que falta) y el resto de las metas las cumple con window.__novena.completeStep(): llega a la
 //    zona o mete las ovejas al corral de una vez.
+//    Antes revisa que se vea la portada del capítulo y que se vaya sola al terminar de cargar.
 //    Termina cuando aparece el cierre con el versículo.
 //
 // Correr: `pnpm test:novena` (ver playwright.config.ts para elegir el navegador).
@@ -41,9 +47,15 @@ for (const info of playable) {
 
   test(`${label}: el guion es válido`, async ({}, testInfo) => {
     test.skip(testInfo.project.name !== "escritorio", "No depende de la pantalla: basta con correrlo una vez.");
-    const { errors, warnings } = validateChapter(await loadChapter(info));
-    for (const w of warnings) testInfo.annotations.push({ type: "aviso", description: w });
+    const chapter = await loadChapter(info);
+    const art = Object.fromEntries(
+      allMaps(chapter).flatMap(([id, m]) => (m.art ? [[id, JSON.parse(readFileSync(join("public/novena/mapas", `${m.art}.json`), "utf8")) as TiledMap]] : [])),
+    );
+    const { errors, warnings } = validateChapter(chapter);
+    const artReport = validateArt(chapter, art);
+    for (const w of [...warnings, ...artReport.warnings]) testInfo.annotations.push({ type: "aviso", description: w });
     expect(errors, `Errores del guion de ${label}`).toEqual([]);
+    expect(artReport.errors, `Errores del arte de ${label}`).toEqual([]);
   });
 
   test(`${label}: se juega de punta a punta`, async ({ page }, testInfo) => {
@@ -55,7 +67,11 @@ for (const info of playable) {
     });
 
     await page.goto(`/novena?cap=${info.number}`);
+    // La portada se ve mientras carga, con el título del capítulo, y se va sola.
+    const cover = page.locator(".nv-cover");
+    await expect(cover.getByRole("heading", { level: 2 })).toHaveText(info.title);
     await page.waitForFunction(() => !!window.__novena, null, { timeout: 30_000 });
+    await expect(cover, "La portada no se fue al terminar de cargar").toBeHidden({ timeout: 30_000 });
 
     const deadline = Date.now() + 75_000;
     const ending = page.locator(".nv-ending");
