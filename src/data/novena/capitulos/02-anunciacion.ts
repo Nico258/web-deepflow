@@ -30,7 +30,7 @@ const chapter: Chapter = {
       at: [18, 5],
       color: 0x7596a3,
       talk: [
-        { when: { not: ["tiene-agua"] }, dialog: "llena-cantaro", set: "tiene-agua" },
+        { when: { not: ["tiene-agua", "agua-miriam"] }, dialog: "llena-cantaro", set: "tiene-agua" },
         { dialog: "pozo-otra-vez" },
       ],
     },
@@ -61,13 +61,14 @@ const chapter: Chapter = {
       color: 0x9970a1,
       talk: [
         { when: { flags: ["tiene-agua"], not: ["agua-miriam"] }, dialog: "miriam-agua", set: "agua-miriam", unset: "tiene-agua" },
+        { when: { not: ["agua-miriam"] }, dialog: "miriam-sin-agua" },
         { dialog: "miriam-otra-vez" },
       ],
     },
     {
       id: "gabriel",
       name: "Gabriel",
-      at: [24, 8],
+      at: [18, 6],
       color: 0xfffbe8,
       hidden: true,
       floating: true,
@@ -99,10 +100,11 @@ const chapter: Chapter = {
       onDone: [
         { type: "say", dialog: "regreso" },
         { type: "lighting", mode: "glory" },
+        { type: "pan", to: [18, 6], ms: 700 },
         { type: "flash" },
         { type: "show", actor: "gabriel" },
-        { type: "pan", to: [18, 6], ms: 700 },
         { type: "move", actor: "gabriel", to: [8, 5], ms: 160 },
+        { type: "pan", to: [8, 5], ms: 700 },
         { type: "follow" },
       ],
     },
@@ -122,7 +124,7 @@ const chapter: Chapter = {
   dialogs: {
     intro: [
       { who: "narrator", text: "Nazaret despierta. María ya piensa en el agua, el pan y todo lo que quiere resolver antes del calor." },
-      { who: "player", text: "Primero el pozo. Después puedo ayudar a Hana con su cesta." },
+      { who: "player", text: "Primero el pozo. Después puedo ayudar a Noa con su cesta." },
       { who: "narrator", text: "El cántaro vacío espera junto a la puerta." },
       { who: "narrator", text: "El patio conecta la casa con el camino al pozo." },
     ],
@@ -136,8 +138,7 @@ const chapter: Chapter = {
       { who: "hana", text: "María, ¿vas al pozo? Después de barrer, el polvo siempre encuentra el camino de vuelta." },
       { who: "player", text: "Y yo creía que barrer era la parte rápida." },
       { who: "hana", text: "Yo también, hasta que conocí el viento de Nazaret." },
-      { who: "hana", text: "Si ves a Noa, dile que dejé su cesta junto a la puerta." },
-      { who: "player", text: "Se lo diré. Y si encuentro al viento, le pediré que devuelva la escoba." },
+      { who: "player", text: "Si encuentro al viento, le pediré que devuelva la escoba." },
     ],
     "hana-otra-vez": [{ who: "hana", text: "Gracias por saludar, María. Voy a ganarle al polvo esta vez." }],
     noa: [
@@ -155,6 +156,7 @@ const chapter: Chapter = {
       { who: "player", text: "Yo regreso a casa antes de que el camino se caliente." },
       { who: "miriam", text: "Que llegues pronto. El sol ya está subiendo." },
     ],
+    "miriam-sin-agua": [{ who: "miriam", text: "Se me rompió el asa del cántaro. ¿Vas al pozo?" }],
     "miriam-otra-vez": [{ who: "miriam", text: "Gracias por el agua, María. Mis hierbas ya no tienen sed." }],
     regreso: [
       { who: "narrator", text: "De vuelta en casa, María deja las cosas en su sitio." },
@@ -170,10 +172,7 @@ const chapter: Chapter = {
       {
         who: "gabriel",
         text: "Y reinará sobre Israel para siempre; ¡su reino no tendrá fin!",
-        choices: [
-          { text: "¿Pero cómo podrá suceder esto? Soy virgen.", next: "respuesta" },
-          { text: "Gabriel, necesito entenderlo mejor.", next: "respuesta" },
-        ],
+        choices: [{ text: "¿Pero cómo podrá suceder esto? Soy virgen.", next: "respuesta" }],
       },
     ],
     respuesta: [
@@ -193,7 +192,7 @@ const chapter: Chapter = {
   ending: {
     verse: "Soy la sierva del Señor. Que se cumpla todo lo que has dicho acerca de mí.",
     reference: "Lucas 1:38",
-    reflection: "¿A quién le contarías primero una noticia que te llena de alegría?",
+    reflection: "¿Qué te ayudaría a confiar cuando algo inesperado cambia tus planes?",
   },
 };
 
