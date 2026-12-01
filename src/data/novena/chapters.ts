@@ -29,7 +29,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "María",
     passage: "Lucas 1:26-38",
     summary: "Un día normal en Nazaret… hasta que llega una visita inesperada.",
+    setting: "Un patio tranquilo en Nazaret",
     mapAt: { x: 36, y: 15 },
+    load: () => import("./capitulos/02-anunciacion").then((m) => m.default),
   },
   {
     number: 3,

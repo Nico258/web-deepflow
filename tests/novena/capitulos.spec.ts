@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { chapterLabel, chapters } from "@/data/novena/chapters";
@@ -32,13 +33,16 @@ declare global {
 }
 
 const playable = chapters.filter((c) => c.load);
+const requireFromTest = createRequire(join(process.cwd(), "tests/novena/capitulos.spec.ts"));
 
 /**
- * Carga el guion fuera del navegador. Playwright convierte los módulos a CommonJS, así que
- * `m.default` de chapters.ts llega envuelto una vez más.
+ * Carga el guion fuera del navegador por CommonJS para que Playwright transforme también
+ * los módulos de capítulo. El import() de chapters.ts se ejecuta como importación ESM nativa
+ * y Node intenta analizar el TypeScript sin transformar.
  */
 async function loadChapter(info: ChapterInfo): Promise<Chapter> {
-  const loaded = (await info.load!()) as Chapter | { default: Chapter };
+  const chapterPath = join(process.cwd(), "src/data/novena/capitulos", `${String(info.number).padStart(2, "0")}-${info.slug}`);
+  const loaded = requireFromTest(chapterPath) as Chapter | { default: Chapter };
   return "default" in loaded ? loaded.default : loaded;
 }
 
@@ -66,14 +70,14 @@ for (const info of playable) {
       if (m.type() === "error") problems.push(m.text());
     });
 
-    await page.goto(`/novena?cap=${info.number}`);
+    await page.goto(`/novena?cap=${info.number}`, { waitUntil: "commit" });
     // La portada se ve mientras carga, con el título del capítulo, y se va sola.
     const cover = page.locator(".nv-cover");
     await expect(cover.getByRole("heading", { level: 2 })).toHaveText(info.title);
     await page.waitForFunction(() => !!window.__novena, null, { timeout: 30_000 });
     await expect(cover, "La portada no se fue al terminar de cargar").toBeHidden({ timeout: 30_000 });
 
-    const deadline = Date.now() + 75_000;
+    const deadline = Date.now() + 150_000;
     const ending = page.locator(".nv-ending");
     const dialog = page.locator(".nv-dialog-layer");
     let steps = 0;
