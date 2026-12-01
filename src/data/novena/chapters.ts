@@ -29,7 +29,7 @@ export const chapters: ChapterInfo[] = [
     playAs: "María",
     passage: "Lucas 1:26-38",
     summary: "Un día normal en Nazaret… hasta que llega una visita inesperada.",
-    setting: "Un patio tranquilo en Nazaret",
+    setting: "En el barrio, el pozo nunca está solo",
     mapAt: { x: 36, y: 15 },
     load: () => import("./capitulos/02-anunciacion").then((m) => m.default),
   },
@@ -40,7 +40,7 @@ export const chapters: ChapterInfo[] = [
     place: "Montañas de Judea",
     playAs: "María",
     passage: "Lucas 1:39-80",
-    summary: "Un viaje por las montañas para visitar a Isabel, y un niño que se llamará Juan.",
+    summary: "Un viaje por las montañas para visitar a Elisabet, y un niño que se llamará Juan.",
     mapAt: { x: 30, y: 70 },
   },
   {
