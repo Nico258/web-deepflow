@@ -190,6 +190,8 @@ export class ChapterScene extends Phaser.Scene {
   private gateClosed = false;
   /** Flechas en el borde de la pantalla hacia las ovejas que no se ven. */
   private sheepArrows: Phaser.GameObjects.Triangle[] = [];
+  /** Flechas en el borde de la pantalla hacia lo que hace avanzar el paso y no se ve (ver updateGoalArrows). */
+  private goalArrows: Phaser.GameObjects.Triangle[] = [];
   /** Distancia de cada casilla al corral, caminando como oveja. */
   private penDistance: (t: Tile) => number = () => 0;
   private herdStartedAt = 0;
@@ -536,6 +538,7 @@ export class ChapterScene extends Phaser.Scene {
   update() {
     this.views.get(this.mapId)?.update(this.time.now);
     this.updateSheepArrows();
+    this.updateGoalArrows();
     this.placeAlerts();
     this.placeBubbles();
     if (!this.hintShown && this.step?.hint && !this.done && this.time.now - this.stepStartedAt >= HINT_AFTER_MS) {
@@ -1079,28 +1082,61 @@ export class ChapterScene extends Phaser.Scene {
   private updateSheepArrows() {
     if (!this.sheepArrows.length) return;
     const show = this.step?.goal.type === "herd" && !this.busy && this.mapId === MAIN_MAP;
+    this.sheep.forEach((s, i) => this.pointEdgeArrow(this.sheepArrows[i], show && !s.penned ? s.view : null));
+  }
+
+  /**
+   * Flechas amarillas en el borde de la pantalla hacia lo que hace avanzar el paso y no se ve: quien
+   * tiene el «!» y la zona de una meta `reach`. Si está en otro mapa, apuntan a la salida que lleva allá.
+   * No se ven durante los diálogos y las escenas.
+   */
+  private updateGoalArrows() {
+    const points = this.busy || this.done ? [] : this.pointsOfInterest();
+    while (this.goalArrows.length < points.length)
+      this.goalArrows.push(this.add.triangle(0, 0, 0, -6, 11, 0, 0, 6, 0xffd84a).setStrokeStyle(2, 0x2a1d07).setDepth(DEPTH.arrow).setVisible(false));
+    this.goalArrows.forEach((arrow, i) => this.pointEdgeArrow(arrow, points[i] ?? null));
+  }
+
+  /** Adónde apuntan las flechas de `updateGoalArrows`, en píxeles del mundo (sin repetir casillas). */
+  private pointsOfInterest() {
+    const tiles: Tile[] = [];
+    const add = (t: Tile) => tiles.some((x) => same(x, t)) || tiles.push(t);
+    const toward = (map: string, tile: Tile) => {
+      if (map === this.mapId) return add(tile);
+      const exit = mapOf(this.chapter, this.mapId)?.exits?.find((e) => e.to === map);
+      if (exit) add(exit.at);
+    };
+    for (const p of this.talkTargets()) toward(p.map, p.tile);
+    const goal = this.step?.goal;
+    if (goal?.type === "reach") toward(goal.map ?? MAIN_MAP, [goal.zone.x + Math.floor(goal.zone.w / 2), goal.zone.y + Math.floor(goal.zone.h / 2)]);
+    // A quien se mueve se lo sigue por su figura, no por su casilla.
+    return tiles.map((t) => {
+      const person = [...this.people.values()].find((p) => this.isHere(p) && same(p.tile, t));
+      return person ? { x: person.view.x, y: person.view.y } : center(t);
+    });
+  }
+
+  /**
+   * Pone una flecha en el borde de la pantalla apuntando a un punto del mundo, o la oculta si el punto
+   * se ve (o es null). Arriba deja lugar a la barra y al objetivo.
+   */
+  private pointEdgeArrow(arrow: Phaser.GameObjects.Triangle, point: { x: number; y: number } | null) {
     const cam = this.cameras.main;
     const view = cam.worldView;
-    // Márgenes en píxeles de pantalla, pasados al mundo: arriba se deja lugar a la barra y al objetivo.
+    // Márgenes en píxeles de pantalla, pasados al mundo.
     const top = (Math.max(this.topInset, 60) + 12) / cam.zoom;
     const side = 18 / cam.zoom;
-    this.sheep.forEach((s, i) => {
-      const arrow = this.sheepArrows[i];
-      const { x, y } = s.view;
-      const visible = x >= view.x && x <= view.right && y >= view.y + top * 0.6 && y <= view.bottom;
-      if (!show || s.penned || visible) {
-        arrow.setVisible(false);
-        return;
-      }
-      const ax = Phaser.Math.Clamp(x, view.x + side, view.right - side);
-      const ay = Phaser.Math.Clamp(y, view.y + top, view.bottom - side);
-      arrow
-        .setVisible(true)
-        .setPosition(ax, ay)
-        .setRotation(Math.atan2(y - ay, x - ax))
-        .setScale(1 / cam.zoom)
-        .setAlpha(0.75 + 0.25 * Math.sin(this.time.now / 200));
-    });
+    if (!point) return void arrow.setVisible(false);
+    const { x, y } = point;
+    if (x >= view.x && x <= view.right && y >= view.y + top * 0.6 && y <= view.bottom) return void arrow.setVisible(false);
+    const ax = Phaser.Math.Clamp(x, view.x + side, view.right - side);
+    const ay = Phaser.Math.Clamp(y, view.y + top, view.bottom - side);
+    arrow
+      .setVisible(true)
+      .setPosition(ax, ay)
+      .setRotation(Math.atan2(y - ay, x - ax))
+      .setScale(1 / cam.zoom)
+      .setAlpha(this.reduceMotion ? 1 : 0.75 + 0.25 * Math.sin(this.time.now / 200));
   }
 
   private moveSheep(s: Sheep, to: Tile) {

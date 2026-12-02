@@ -62,6 +62,7 @@ El capítulo ★ entra, pero **con prioridad baja y al final**.
   - El botón «Menú» (o Escape) pausa el juego y abre el menú: objetivo actual, pista del paso, «Seguir jugando», «Empezar de nuevo» y «Salir al mapa». Es un `<dialog>` nativo.
 - **Ayudas para no perderse:**
   - Un **«!»** encima de quien hace avanzar el paso: en `talk`, la persona de la meta; en `flags`, quienes marcan una bandera que falta. Sale solo, del guion.
+  - Si quien tiene el «!» o la zona de una meta `reach` no se ve en pantalla, una **flecha amarilla en el borde** apunta hacia allá (como las flechas blancas de las ovejas en el capítulo 8). Si está en otro mapa, apunta a la salida que lleva a él. No se ve durante diálogos ni escenas.
   - Al tocar un punto del mapa, una **marca en la casilla de destino** se queda mientras el jugador camina hacia ella.
   - La **pista** (`hint`) del paso: se puede pedir desde el menú y aparece sola debajo del objetivo si el paso lleva más de un minuto sin cumplirse.
   - El objetivo se anuncia en una región viva fija (`role="status"`), así el lector de pantalla lee cada objetivo nuevo aunque la caja visible se oculte durante los diálogos.
@@ -69,7 +70,7 @@ El capítulo ★ entra, pero **con prioridad baja y al final**.
   - El texto aparece letra por letra, con una pausa corta después de la puntuación (más larga tras `.`, `!`, `?` y `…`; más corta tras `,`, `;`, `:` y `—`), como al leer en voz alta.
   - Las letras siguen el reloj (un cálculo por cuadro de pantalla), no un temporizador por letra: si el celular se traba un momento, el texto se pone al día solo y cada línea dura siempre lo mismo.
   - El lector de pantalla lee cada línea completa una vez, con quién la dice, no letra por letra. El foco va al botón ▼ («Siguiente», «Cerrar») o a la primera respuesta, así se avanza con el teclado o el lector sin buscar dónde.
-- **Reducir movimiento** (preferencia del sistema): el texto de los diálogos aparece de una vez, no hay destellos, la cámara salta en vez de deslizarse (`pan`, `follow`, `zoom`) y no rebotan ni laten los ángeles, el «!», el «…» de quienes conversan, la marca del destino, las fogatas ni el animal cansado que jadea. Las animaciones de la interfaz se apagan con la regla general del sitio.
+- **Reducir movimiento** (preferencia del sistema): el texto de los diálogos aparece de una vez, no hay destellos, la cámara salta en vez de deslizarse (`pan`, `follow`, `zoom`) y no rebotan ni laten los ángeles, el «!», el «…» de quienes conversan, las flechas del borde, la marca del destino, las fogatas ni el animal cansado que jadea. Las animaciones de la interfaz se apagan con la regla general del sitio.
 - **Mapas: letras para jugar, Tiled para dibujar** (§4). El mapa en letras del capítulo manda en lo que se pisa; el dibujo es siempre un mapa de Tiled: el del arte o uno de bloques de colores armado con las letras.
 - **Movimiento por casillas** de 16 px. Es más simple de programar y de diseñar, y basta para este juego.
 - **Zoom entero** según la pantalla (×2 en el celular, ×3 o más en el computador), para que el pixel art se vea nítido.
