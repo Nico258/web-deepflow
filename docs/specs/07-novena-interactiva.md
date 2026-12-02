@@ -25,7 +25,7 @@ Código: página en `src/app/novena/`, motor del juego y validador en `src/game/
 |---|---|---|---|---|---|
 | 1 | Templo de Jerusalén | Zacarías | El ángel le anuncia a Juan; Zacarías queda mudo | Recorrer el templo para ofrecer el incienso. Al salir mudo, hacerse entender con gestos | Lc 1:5-25 |
 | 2 | Casa de María, Nazaret | María | La Anunciación | Un día normal (el pozo, los vecinos) que se interrumpe con la visita de Gabriel | Lc 1:26-38 |
-| 3 | Montañas de Judea | María | Visitación y nacimiento de Juan | Cruzar el camino de montaña. En casa de Isabel, escribir «Su nombre es Juan» | Lc 1:39-80 |
+| 3 | Montañas de Judea | María | Visitación y nacimiento de Juan | Cruzar el camino de montaña. En casa de Elisabet, escribir «Su nombre es Juan» | Lc 1:39-80 |
 | 4 | Taller de José, Nazaret | José | La duda y el sueño | Terminar un encargo de carpintería; después, una secuencia de sueño | Mt 1:18-25 |
 | 5 | Plaza de Nazaret | José | El edicto del censo | Escuchar el pregón, conseguir provisiones y cargar el burro | Lc 2:1-4 |
 | 6 | El camino | José | El viaje de unos 150 km | Elegir rutas, encontrar agua y acampar de noche | Lc 2:4-5 |
@@ -69,7 +69,7 @@ El capítulo ★ entra, pero **con prioridad baja y al final**.
   - El texto aparece letra por letra, con una pausa corta después de la puntuación (más larga tras `.`, `!`, `?` y `…`; más corta tras `,`, `;`, `:` y `—`), como al leer en voz alta.
   - Las letras siguen el reloj (un cálculo por cuadro de pantalla), no un temporizador por letra: si el celular se traba un momento, el texto se pone al día solo y cada línea dura siempre lo mismo.
   - El lector de pantalla lee cada línea completa una vez, con quién la dice, no letra por letra. El foco va al botón ▼ («Siguiente», «Cerrar») o a la primera respuesta, así se avanza con el teclado o el lector sin buscar dónde.
-- **Reducir movimiento** (preferencia del sistema): el texto de los diálogos aparece de una vez, no hay destellos, la cámara salta en vez de deslizarse (`pan`, `follow`, `zoom`) y no rebotan ni laten los ángeles, el «!», la marca del destino ni las fogatas. Las animaciones de la interfaz se apagan con la regla general del sitio.
+- **Reducir movimiento** (preferencia del sistema): el texto de los diálogos aparece de una vez, no hay destellos, la cámara salta en vez de deslizarse (`pan`, `follow`, `zoom`) y no rebotan ni laten los ángeles, el «!», el «…» de quienes conversan, la marca del destino, las fogatas ni el animal cansado que jadea. Las animaciones de la interfaz se apagan con la regla general del sitio.
 - **Mapas: letras para jugar, Tiled para dibujar** (§4). El mapa en letras del capítulo manda en lo que se pisa; el dibujo es siempre un mapa de Tiled: el del arte o uno de bloques de colores armado con las letras.
 - **Movimiento por casillas** de 16 px. Es más simple de programar y de diseñar, y basta para este juego.
 - **Zoom entero** según la pantalla (×2 en el celular, ×3 o más en el computador), para que el pixel art se vea nítido.
@@ -85,6 +85,7 @@ Un capítulo es **un archivo de datos**, sin lógica de juego. El motor (`src/ga
 
 - `_plantilla.ts` es el punto de partida y trae **un ejemplo de cada pieza** del motor. Se juega en `/novena?cap=plantilla` (en desarrollo), así se ve cómo funciona cada una antes de usarla.
 - `08-pastores.ts` es un capítulo real completo.
+- `02-anunciacion.ts` usa un barrio con vida: vecinos con rutina, animales que pasean y una gallina que huye.
 
 **¿Qué necesito para…?**
 
@@ -99,6 +100,8 @@ Un capítulo es **un archivo de datos**, sin lógica de juego. El motor (`src/ga
 | Entrar a una casa, pasar a otra parte | `maps`, `exits` y `travel` | «Varios mapas» |
 | Que alguien camine, acompañe o la cámara se acerque | `move`, `join` / `leave` y `zoom` | «Acciones» |
 | Una escena (luz, destello, ángeles que aparecen) | Acciones en `onStart` / `onDone` | «Acciones» |
+| Que el mapa tenga vida: vecinos que pasean o van de un lugar a otro, animales | `wander`, `routine` y `kind: "animal"` | «Personajes con vida» |
+| Perseguir a alguien que huye y se cansa (una gallina) | `flee` y la meta `talk` | «Personajes con vida» |
 | Reunir animales | Meta `herd` | «Reunir ovejas» |
 | Ayudar a quien se traba | `hint` en el paso (el «!» sale solo) | «Escribir un capítulo nuevo» |
 | Pasarle el mapa a quien diseña o usar su arte | `art` en el mapa y `pnpm novena:mapas` | §4, «Mapa de Tiled» |
@@ -110,7 +113,7 @@ Un capítulo tiene:
 | `map` | El mapa principal como filas de texto (§4), si es de día o de noche, sus salidas y, cuando hay arte, el nombre de su mapa de Tiled (`art`) |
 | `maps` | (Opcional) otros mapas: el interior de una casa, otra parte del camino (ver «Varios mapas») |
 | `player` | Nombre, color y casilla de inicio del personaje que se maneja |
-| `actors` | Las demás personas (y ángeles, animales que hablan…) y los objetos: casilla, color, si empiezan ocultos y qué dicen en cada paso |
+| `actors` | Las demás personas (y ángeles, animales…) y los objetos: casilla, color, si empiezan ocultos, si pasean y qué dicen en cada paso |
 | `dialogs` | Todas las conversaciones, cada una como una lista de líneas `{ who, text }` |
 | `steps` | **Los pasos del capítulo, en orden.** Cada paso tiene un objetivo visible (`objective`), una meta (`goal`) y, si puede trabar, una pista (`hint`) |
 | `items` | (Opcional) lo que se puede llevar: se ve a la derecha, debajo del objetivo, mientras se tiene (ver «Objetos») |
@@ -226,6 +229,41 @@ items: [{ flag: "tiene-pan", name: "Pan", color: 0xc9a25a, hint: "Para cargarlo 
 ] },
 ```
 
+### Personajes con vida
+
+Para que el mapa no se sienta quieto, las personas y los animales pueden moverse solos mientras no hay una escena. Un animal es un personaje con `kind: "animal"`: se dibuja más chico y, como los objetos, solo lleva nombre encima si tiene `talk`.
+
+| Campo | Qué hace |
+|---|---|
+| `wander` | Pasea al azar, con pausas, a no más de esas casillas de `at`. Para animales o alguien que barre su patio |
+| `routine` | Camina por una lista de paradas, en orden y en bucle: de su casa a la plaza, de la plaza al huerto. Cada parada tiene `at`, `wait` (cuánto se queda, en ms; por defecto 2500, con algo de azar) y, si se quiere, `chat`: si al llegar hay alguien al lado, se ve «…» y parece que conversan |
+| `pace` | Cuánto tarda cada paso al pasear o en la rutina, en ms. Por defecto 340 (220 los animales). Un niño que corre: 200 |
+| `flee` | Huye del jugador y se cansa (ver abajo) |
+
+`wander` y `routine` no van juntos, y ninguno sirve para objetos ni para los que flotan. Para que nadie se quede trabado, quien pasea o tiene rutina **se detiene** mientras tiene el «!», mientras el jugador va a hablarle o está quieto a su lado, y durante las escenas. Nunca pisa una salida entre mapas ni la casilla adonde el jugador va a dar su próximo paso, y solo se mueve si está en el mapa del jugador.
+
+```ts
+// La abuela va de su casa a la plaza, donde conversa con Esdras, y vuelve.
+{ id: "raquel", name: "Abuela Raquel", at: [8, 12], color: 0x6f5a8a, routine: [
+  { at: [14, 6], wait: 7000, chat: true },
+  { at: [8, 12], wait: 4000 },
+] },
+{ id: "cabra", name: "Cabra", kind: "animal", at: [10, 13], color: 0x8b7d6b, wander: 2 },
+```
+
+**Huir (`flee`).** Mientras `when` se cumple (sin `when`, siempre), si el jugador se acerca a `radius` casillas o menos (por defecto 3), se aleja, al principio más rápido de lo que camina el jugador. Mientras lo persiguen se va cansando: más o menos a los dos tercios de `tireMs` (por defecto 15 000, 15 s) ya se lo alcanza, y al llegar a `tireMs` se queda quieto, jadeando. También se lo puede acorralar contra un muro. Se atrapa hablándole, así que va con la meta `talk` y un caso de `talk` que lo recoge:
+
+```ts
+{ id: "pinta", name: "Pinta", kind: "animal", at: [25, 6], color: 0xd9c9a8, wander: 2,
+  flee: { when: { step: "gallina" } },
+  talk: [
+    { when: { step: "gallina" }, dialog: "atrapa-gallina", set: "tiene-gallina", do: [{ type: "hide", actor: "pinta" }] },
+    { dialog: "pinta-cloc" },
+  ] },
+```
+
+El validador revisa que cada parada se pueda pisar, que se llegue caminando desde `at` y que no sea una salida, y avisa si alguien huye pero no tiene `talk`.
+
 ### Elegir una respuesta
 
 La **última línea** de un diálogo puede traer `choices`: respuestas que se muestran como botones. Cada una tiene `text` y, si se quiere, `set` / `unset` (banderas que marca o desmarca al elegirla) y `next` (el diálogo que se abre después). `next` puede apuntar al mismo diálogo que pregunta, para volver a preguntar hasta acertar.
@@ -278,10 +316,10 @@ Para un momento jugable nuevo (cargar el burro, tocar puertas…), primero hay q
 
 - **Empezar a medias:** en desarrollo (`pnpm dev`), `/novena?cap=8&paso=volver` abre el capítulo 8 directamente en ese paso. Los pasos anteriores se dan por hechos sin diálogos (las ovejas aparecen en el corral, los personajes ya mostrados aparecen, quedan marcadas las banderas de sus acciones, de sus metas `flags` y de los diálogos de sus metas `talk`, y si una meta era en otro mapa, el jugador queda allá). Las respuestas elegidas no se pueden adivinar, así que **sus banderas no se marcan**: si un paso depende de una respuesta, hay que empezar antes y elegirla. `/novena?cap=plantilla` juega `_plantilla.ts` (sirve para probar el motor sin tocar un capítulo; no se guarda como completada). En producción no funciona.
 - **Validador** (`src/game/novena/validate.ts`): revisa el guion sin jugarlo. Encuentra lo que rompe el capítulo o lo deja trabado: un diálogo o personaje que no existe, una letra desconocida en el mapa, alguien parado sobre un árbol, hablar con alguien que está oculto o que no tiene diálogo para ese paso, una zona a la que no se puede llegar, una bandera mal escrita, una salida a un mapa que no existe, un objeto de `items` repetido… También avisa de descuidos, como un diálogo que nadie usa, un paso sin objetivo, un caso de `talk` tapado por otro o una pista en un paso `auto`. Si un mapa tiene `art`, también revisa su mapa de Tiled (§4): que el juego lo pueda leer y que lo sólido calce con las letras. En desarrollo corre solo al abrir un capítulo y escribe en la consola del navegador.
-- **Pruebas automáticas** (`pnpm test:novena`, en `tests/novena/`): para **cada capítulo que tenga `load`** en `chapters.ts`, corren el validador y recorren el capítulo de punta a punta en escritorio y en celular (390 × 780, táctil). No se juega de verdad: los diálogos se cierran al instante, a quien hay que hablarle se le toca de verdad (en `flags`, a quien marca una bandera que falta, al hablarle o con una respuesta), las respuestas se van probando en orden (si una vuelve a preguntar, la siguiente vez elige otra) y las demás metas se cumplen de una vez (llegar a la zona, meter las ovejas al corral). Pasan si la portada del capítulo aparece y se va sola, aparece el cierre con el versículo, se guarda el capítulo y no hay errores en la consola. Para los mapas con `art`, la prueba del guion también revisa su mapa de Tiled con el validador. Tardan unos 15 segundos por capítulo. **Al agregar un capítulo no hay que escribir pruebas nuevas.**
+- **Pruebas automáticas** (`pnpm test:novena`, en `tests/novena/`): para **cada capítulo que tenga `load`** en `chapters.ts`, corren el validador y recorren el capítulo de punta a punta en escritorio y en celular (390 × 780, táctil). No se juega de verdad: los diálogos se cierran al instante, a quien hay que hablarle se le toca de verdad (en `flags`, a quien marca una bandera que falta, al hablarle o con una respuesta; a quien huye se lo atrapa de una vez), las respuestas se van probando en orden (si una vuelve a preguntar, la siguiente vez elige otra) y las demás metas se cumplen de una vez (llegar a la zona, meter las ovejas al corral). Pasan si la portada del capítulo aparece y se va sola, aparece el cierre con el versículo, se guarda el capítulo y no hay errores en la consola. Para los mapas con `art`, la prueba del guion también revisa su mapa de Tiled con el validador. Tardan unos 15 segundos por capítulo. **Al agregar un capítulo no hay que escribir pruebas nuevas.**
   - La primera vez hay que instalar un navegador para las pruebas: `pnpm exec playwright install chromium`. Si se prefiere usar uno ya instalado, sin descargar nada: `PW_CHANNEL=msedge pnpm test:novena` (Edge) o `PW_CHANNEL=chrome`.
   - Si ya hay un `pnpm dev` abierto en el puerto 3000, las pruebas lo usan; si no, lo abren solas.
-- **Consola:** en desarrollo, `window.__novena` tiene herramientas de depuración: `state()` (paso actual, meta, mapa, posición, banderas marcadas), `completeStep()` (cumple la meta actual; si hace falta, primero pasa al jugador al mapa de la persona o de la zona), `teleport([x, y])`, `actorTile(id)` y `scene` (la escena de Phaser). Las pruebas usan solo estas funciones; si el motor cambia, se ajustan ahí (`NovenaDebug` en `chapter-scene.ts`).
+- **Consola:** en desarrollo, `window.__novena` tiene herramientas de depuración: `state()` (paso actual, meta, mapa, posición, banderas marcadas), `completeStep()` (cumple la meta actual; si hace falta, primero pasa al jugador al mapa de la persona o de la zona, y a quien huye lo cansa), `teleport([x, y])`, `actorTile(id)` y `scene` (la escena de Phaser). Las pruebas usan solo estas funciones; si el motor cambia, se ajustan ahí (`NovenaDebug` en `chapter-scene.ts`).
 
 ### Escribir un capítulo nuevo (el estándar)
 
@@ -319,7 +357,6 @@ Así se arman los capítulos 1 a 7, 9 y ★ mientras el capítulo 8 se sigue pul
 
 Está en el plan (§7) y llegará sin romper los capítulos ya escritos, porque son campos opcionales nuevos. Mientras tanto, se arma el capítulo con lo que hay:
 
-- Personajes que caminan solos todo el tiempo (por ahora caminan con `move`, en una escena).
 - Música por momento.
 
 ## 4. Mapas: letras y Tiled
@@ -378,7 +415,7 @@ El validador también da error si el mapa no tiene el mismo tamaño que las letr
 
 - **Quien diseña tiene de 5 a 10 horas por semana**, así que solo hace piezas puntuales. Lo demás sale de packs gratuitos.
 - **Lo que diseña el equipo:**
-  1. Personajes para caminar: Zacarías, María, José, el pastor joven, Isabel y el ángel. Son 4 direcciones con 2 o 3 cuadros cada una, sobre una base de 16 × 16 o 16 × 24 px.
+  1. Personajes para caminar: Zacarías, María, José, el pastor joven, Elisabet y el ángel. Son 4 direcciones con 2 o 3 cuadros cada una, sobre una base de 16 × 16 o 16 × 24 px.
   2. Un retrato por personaje para los diálogos (unos 48 × 48 px).
   3. El mapa general de capítulos.
   4. Las piezas de impacto: el ángel y la multitud de ángeles en el cielo, el establo y la estrella.
@@ -423,7 +460,7 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 1. Indicadores: «!» sobre quien tiene algo que decir, marca del destino al tocar, menú de pausa y pistas (`hint`) por paso. *(hecho)*
 2. Diálogos más accesibles (lector de pantalla, menos movimiento) y con pausas en la puntuación. *(hecho)*
 3. Escena de los ángeles del capítulo 8: acercar la cámara y luz.
-4. Motor: banderas, diálogos según banderas, elecciones, objetos, personajes que caminan o acompañan, acercar la cámara y varios mapas. *(hecho)*
+4. Motor: banderas, diálogos según banderas, elecciones, objetos, personajes que caminan o acompañan, acercar la cámara y varios mapas. *(hecho)* Después: personajes con vida (pasear, rutinas, animales y huir). *(hecho)*
 5. Arte: mapas de Tiled (con bloques de colores mientras no hay arte), precarga y portada del capítulo. *(hecho)* Después: sprites de personajes y su manifiesto.
 6. Sonido: música por momento y botón para silenciar.
 

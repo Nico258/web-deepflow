@@ -16,7 +16,7 @@ import type { Chapter } from "@/game/novena/types";
 // `art: "capNN-lugar"` y se corre `pnpm novena:mapas` (spec 07 §4).
 //
 // Esta plantilla trae un ejemplo de cada pieza del motor (banderas, elecciones, objetos, una casa
-// con su puerta, un acompañante, pistas…) y se juega en /novena?cap=plantilla. Al copiarla, borra
+// con su puerta, un acompañante, pistas, personajes y animales que pasean, una gallina que huye…) y se juega en /novena?cap=plantilla. Al copiarla, borra
 // lo que no uses. El capítulo 8 (08-pastores.ts) es un capítulo real completo. El estándar (forma,
 // tono, citas NTV) y la tabla «¿Qué necesito para…?» están en la spec 07 §3; el formato, campo por
 // campo, en src/game/novena/types.ts.
@@ -85,6 +85,31 @@ const chapter: Chapter = {
       talk: [{ dialog: "canasta", set: "tiene-canasta", do: [{ type: "hide", actor: "canasta" }] }],
     },
     { id: "mesa", name: "Mesa", kind: "object", at: [6, 2], color: 0x7a5230 },
+    // Personajes con vida: la cabra (`kind: "animal"`) pasea cerca de donde está (`wander`); el abuelo
+    // va y viene por sus paradas (`routine`) y, junto a la vecina, se queda conversando («…»).
+    { id: "cabra", name: "Cabra", kind: "animal", at: [15, 6], color: 0x8b7d6b, wander: 2 },
+    {
+      id: "abuelo",
+      name: "Abuelo",
+      at: [3, 6],
+      color: 0x6f5a8a,
+      routine: [
+        { at: [11, 7], wait: 5000, chat: true },
+        { at: [3, 6], wait: 3000 },
+      ],
+      talk: { default: "abuelo" },
+    },
+    // Huye del jugador (mientras se cumpla `when`; sin `when`, siempre) y en unos 15 segundos se cansa.
+    // Se la atrapa hablándole.
+    {
+      id: "gallina",
+      name: "Gallina",
+      kind: "animal",
+      at: [16, 2],
+      color: 0xd9c9a8,
+      flee: {},
+      talk: [{ dialog: "gallina", do: [{ type: "hide", actor: "gallina" }] }],
+    },
   ],
 
   // Lo que se lleva: mientras su bandera esté marcada, se ve a la derecha, debajo del objetivo. Al tocarlo,
@@ -148,6 +173,8 @@ const chapter: Chapter = {
     vecina: [{ who: "vecina", text: "¡Qué gusto verte! Saluda a tu mamá de mi parte." }],
     canasta: [{ who: "narrator", text: "Recoges la canasta. Huele a pan recién hecho." }],
     "vecina-otra-vez": [{ who: "vecina", text: "¿No se te olvida algo? Ah, no: ya me saludaste." }],
+    abuelo: [{ who: "abuelo", text: "Voy y vengo, voy y vengo. A mi edad, eso es hacer ejercicio." }],
+    gallina: [{ who: "narrator", text: "¡Atrapada! La gallina, cansada, se deja llevar de vuelta." }],
   },
 
   ending: {
