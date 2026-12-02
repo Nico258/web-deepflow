@@ -57,8 +57,8 @@ El capítulo ★ entra, pero **con prioridad baja y al final**.
   - Si algo no se puede descargar, la portada lo dice y ofrece «Reintentar» o «Volver al mapa».
 - **Controles:**
   - En el celular: **tocar para caminar**. Se toca un punto y el personaje va hasta allá; si se toca a alguien, camina hasta su lado y le habla. **Mantener el dedo** hace que camine hacia él mientras no se suelte (sirve para arrear ovejas).
-  - En el computador: flechas o WASD para caminar, y Espacio, Enter o E para hablar con quien está enfrente o al lado.
-  - Los que flotan (`floating`, los ángeles) no tapan el paso, así que el jugador puede quedar en su misma casilla. Desde ahí se les habla igual, con el teclado o tocándolos, y tienen preferencia sobre los de alrededor si tienen algo que decir.
+  - En el computador: flechas o WASD para caminar, y Espacio, Enter o E para hablar. Se le habla a quien tenga el «!» si está cerca; si no, a quien tenga algo que decir, buscando en la misma casilla del jugador, después enfrente y después al lado.
+  - Los que flotan (`floating`, los ángeles) no tapan el paso, así que el jugador puede quedar en su misma casilla. Desde ahí se les habla igual, con el teclado o tocándolos (al tocar, sin moverse). Si en la casilla tocada hay más de uno, se le habla al que tenga algo que decir.
   - El botón «Menú» (o Escape) pausa el juego y abre el menú: objetivo actual, pista del paso, «Seguir jugando», «Empezar de nuevo» y «Salir al mapa». Es un `<dialog>` nativo.
 - **Ayudas para no perderse:**
   - Un **«!»** encima de quien hace avanzar el paso: en `talk`, la persona de la meta; en `flags`, quienes marcan una bandera que falta. Sale solo, del guion.

@@ -438,8 +438,7 @@ export class ChapterScene extends Phaser.Scene {
     this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D }) as typeof this.keys;
     const interact = () => {
       if (this.busy || this.moving || this.justFreed()) return;
-      const front: Tile = [this.playerTile[0] + this.facing[0], this.playerTile[1] + this.facing[1]];
-      const target = this.floatingHere() ?? this.personAt(front) ?? this.adjacentPeople()[0];
+      const target = this.keyboardTarget();
       if (target) void this.talkTo(target);
     };
     // Una pulsación muy corta puede soltarse antes del siguiente cuadro y `isDown` no la vería.
@@ -460,7 +459,9 @@ export class ChapterScene extends Phaser.Scene {
       // El toque que cerró un diálogo o una ventana no cuenta como toque en el mapa.
       if (this.busy || this.justFreed()) return;
       const tile = this.pointerTile(p);
-      const person = this.personAt(tile, true);
+      // Si hay más de uno en la casilla (un ángel encima de alguien), se toca al que tiene algo que decir.
+      const here = this.peopleAt(tile);
+      const person = this.bestToTalk(here) ?? here[0];
       this.hold = person ? null : { pointer: p, since: this.time.now };
       if (person) {
         const goals = DIRS.map(([dx, dy]): Tile => [person.tile[0] + dx, person.tile[1] + dy]).filter((t) => this.walkable(t));
@@ -1304,11 +1305,17 @@ export class ChapterScene extends Phaser.Scene {
     return this.grid[y]?.[x] ?? "#";
   }
 
-  private personAt(t: Tile, includeFloating = false) {
+  /** Quien tapa o podría tapar esta casilla: los que flotan no cuentan. */
+  private personAt(t: Tile) {
     for (const p of this.people.values()) {
-      if (this.isHere(p) && same(p.tile, t) && (includeFloating || !p.actor.floating)) return p;
+      if (this.isHere(p) && same(p.tile, t) && !p.actor.floating) return p;
     }
     return undefined;
+  }
+
+  /** Todos los que están en esta casilla, también los que flotan. */
+  private peopleAt(t: Tile) {
+    return [...this.people.values()].filter((p) => this.isHere(p) && same(p.tile, t));
   }
 
   private peopleIn(ids: string | string[]) {
@@ -1319,18 +1326,25 @@ export class ChapterScene extends Phaser.Scene {
     });
   }
 
-  private adjacentPeople() {
-    return [...this.people.values()].filter((p) => this.isHere(p) && manhattan(p.tile, this.playerTile) === 1);
+  /**
+   * A quién hablarle con el teclado: a alguien en la casilla del jugador (los que flotan no tapan el
+   * paso, así que el jugador puede quedar encima), enfrente o al lado, en ese orden.
+   */
+  private keyboardTarget() {
+    const front: Tile = [this.playerTile[0] + this.facing[0], this.playerTile[1] + this.facing[1]];
+    const rank = (p: Person) => (same(p.tile, this.playerTile) ? 0 : same(p.tile, front) ? 1 : 2);
+    const near = [...this.people.values()].filter((p) => this.isHere(p) && manhattan(p.tile, this.playerTile) <= 1);
+    return this.bestToTalk(near.sort((a, b) => rank(a) - rank(b)));
   }
 
   /**
-   * Alguien que flota en la misma casilla del jugador y tiene algo que decir ahora. Los que flotan no
-   * tapan el paso, así que el jugador puede quedar encima; si no dicen nada, se busca alrededor.
+   * De una lista en orden de preferencia, a quién hablarle: primero a quien hace avanzar el paso
+   * (el del «!»), si no al primero que tenga algo que decir ahora.
    */
-  private floatingHere() {
-    return [...this.people.values()].find(
-      (p) => this.isHere(p) && p.actor.floating && same(p.tile, this.playerTile) && currentTalk(p.actor, this.step?.id, this.flags),
-    );
+  private bestToTalk(people: Person[]) {
+    const talkers = people.filter((p) => currentTalk(p.actor, this.step?.id, this.flags));
+    const targets = this.talkTargets();
+    return talkers.find((p) => targets.includes(p)) ?? talkers[0];
   }
 
   private sheepAt(t: Tile) {
