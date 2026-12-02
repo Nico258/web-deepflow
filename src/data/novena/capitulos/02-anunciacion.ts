@@ -53,10 +53,10 @@ const chapter: Chapter = {
       lighting: "day",
       rows: [
         "##############################",
-        "#..######............######..#",
-        "#..######.T........b.######b.#",
-        "#T.######............######..#",
-        "#..##d###............##d###..#",
+        "#########............#########",
+        "#########.T........b.#########",
+        "#########............#########",
+        "#####d###............##d######",
         "#.._____*....______..........#",
         "#..______....______..........#",
         "#T...,......b______.........T#",
@@ -86,7 +86,7 @@ const chapter: Chapter = {
     { id: "tinaja2", name: "Tinaja", kind: "object", at: [10, 2], color: 0xa06c44 },
     { id: "mesa", name: "Mesa", kind: "object", at: [3, 3], color: 0x7a5230 },
     { id: "cesto", name: "Cesto", kind: "object", at: [2, 6], color: 0xc9a25a },
-    { id: "gabriel", name: "Gabriel", at: [7, 3], color: 0xfffbe8, hidden: true, floating: true, talk: { mensaje: "anuncio" } },
+    { id: "gabriel", name: "Gabriel", at: [7, 3], color: 0xfffbe8, hidden: true, floating: true },
 
     // ── Las vecinas ──
     {
@@ -135,16 +135,17 @@ const chapter: Chapter = {
         { dialog: "hana-gracias" },
       ],
     },
-    // Pinta, la gallina de Hana: pasea por el patio y, en su paso, huye hasta cansarse.
+    // Pinta, la gallina de Hana: anda suelta en el campo de arriba de la plaza y, en su paso, huye hasta
+    // cansarse. Ahí tiene árboles y la plaza para dar vueltas, sin rincones donde quedar atrapada enseguida.
     {
       id: "pinta",
       name: "Pinta",
       kind: "animal",
       map: "barrio",
-      at: [25, 6],
+      at: [14, 3],
       color: 0xd9c9a8,
       wander: 2,
-      flee: { when: { step: "gallina" }, radius: 3, tireMs: 15_000 },
+      flee: { when: { step: "gallina" }, radius: 4, tireMs: 15_000 },
       talk: [
         { when: { step: "gallina" }, dialog: "atrapa-gallina", set: "tiene-gallina", do: [{ type: "hide", actor: "pinta" }] },
         { dialog: "pinta-cloc" },
@@ -263,7 +264,7 @@ const chapter: Chapter = {
     {
       id: "gallina",
       objective: "Atrapa a Pinta, la gallina de Hana",
-      hint: "Corre más que tú, pero se cansa: síguela sin parar y, cuando ya no pueda más, atrápala. También puedes acorralarla contra un muro.",
+      hint: "Pinta anda suelta en el campo de arriba de la plaza. Corre más que tú, pero se cansa: síguela sin parar y, cuando ya no pueda más, atrápala.",
       goal: { type: "talk", actor: "pinta" },
     },
     {
@@ -277,6 +278,8 @@ const chapter: Chapter = {
       objective: "Vuelve a casa",
       hint: "Tu casa está arriba a la izquierda del barrio. Se entra por la puerta que da al patio.",
       goal: { type: "reach", zone: { x: 1, y: 1, w: 10, h: 6 } },
+      // Gabriel llega y habla solo. Después, un salto de tiempo: a oscuras, «pocos días después», y
+      // María aparece afuera, lista para el viaje.
       onDone: [
         { type: "say", dialog: "regreso" },
         { type: "wait", ms: 400 },
@@ -284,18 +287,17 @@ const chapter: Chapter = {
         { type: "zoom", to: 1.4, ms: 1200 },
         { type: "flash" },
         { type: "show", actor: "gabriel" },
-      ],
-    },
-    {
-      id: "mensaje",
-      objective: "Escucha a Gabriel",
-      hint: "Gabriel está aquí, en tu casa.",
-      goal: { type: "talk", actor: "gabriel" },
-      onDone: [
+        { type: "wait", ms: 600 },
+        { type: "say", dialog: "anuncio" },
         { type: "hide", actor: "gabriel" },
         { type: "lighting", mode: "day" },
         { type: "zoom", to: 1, ms: 900 },
         { type: "say", dialog: "despedida" },
+        { type: "fade", mode: "out", ms: 900 },
+        { type: "say", dialog: "dias-despues" },
+        { type: "travel", map: "barrio", at: [5, 5] },
+        { type: "fade", mode: "in", ms: 900 },
+        { type: "say", dialog: "lista" },
       ],
     },
     {
@@ -370,7 +372,8 @@ const chapter: Chapter = {
       { who: "player", text: "Termino un encargo y vengo. ¡Lo prometo!" },
     ],
     "hana-pide": [
-      { who: "hana", text: "¡María! Pinta se escapó otra vez. Es la gallina más rápida de Nazaret." },
+      { who: "hana", text: "¡María! Pinta se escapó otra vez. La vi corriendo por el campo, arriba de la plaza." },
+      { who: "hana", text: "Es la gallina más rápida de Nazaret." },
       { who: "player", text: "¿Más rápida que tú?" },
       { who: "hana", text: "Más rápida que todos. Pero se cansa pronto: si la sigues sin parar, al final se deja atrapar." },
       { who: "player", text: "A correr detrás de una gallina, entonces. Qué día tan tranquilo." },
@@ -390,9 +393,12 @@ const chapter: Chapter = {
 
     // El resto del barrio.
     raquel: [{ who: "raquel", text: "Buenos días, María. ¿Ya te enteraste de lo último? Yo tampoco: por eso voy a la plaza." }],
+    // María y José están comprometidos para casarse (Lc 1:27): todavía no viven juntos.
     esdras: [
-      { who: "esdras", text: "Buenos días, María. Voy al taller de José, el carpintero. ¿Le digo algo de tu parte?" },
-      { who: "player", text: "¡Nada! Bueno… salúdalo." },
+      { who: "esdras", text: "¡Buenos días, María! Voy al taller de José. ¿Le llevo algún recado a tu prometido?" },
+      { who: "player", text: "Dile que buenos días. Y que no trabaje tanto." },
+      { who: "esdras", text: "¿Nada más? Ese muchacho se pasa el día hablando de la boda." },
+      { who: "player", text: "Entonces dile que yo también." },
     ],
     jonatan: [{ who: "jonatan", text: "¿Jugamos a las carreras? ¿No? Bueno, le gano a la plaza." }],
     "jonatan-gallina": [{ who: "jonatan", text: "¡Vamos, María! ¡Esa gallina te está ganando!" }],
@@ -421,7 +427,11 @@ const chapter: Chapter = {
     despedida: [
       { who: "narrator", text: "Gabriel se va. La casa vuelve a estar como siempre… pero María ya no es la misma." },
       { who: "player", text: "Elisabet, en su sexto mes… Tengo que ir a verla." },
-      { who: "narrator", text: "Pocos días después, María prepara sus cosas para el viaje a las montañas de Judea." },
+    ],
+    "dias-despues": [{ who: "narrator", text: "Pocos días después…" }],
+    lista: [
+      { who: "narrator", text: "María sale temprano, con sus cosas listas para el viaje a las montañas de Judea." },
+      { who: "player", text: "Todo listo. Elisabet, allá voy." },
     ],
 
     // El viaje.
