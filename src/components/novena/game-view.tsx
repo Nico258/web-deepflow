@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, ArrowCounterClockwise, Lightbulb, List } from "@phosphor-icons/react";
 import { Modal } from "@/components/modal";
 import { DialogBox } from "@/components/novena/dialog-box";
@@ -18,6 +18,8 @@ type Props = {
   onExit: () => void;
   onComplete: (slug: string) => void;
   onPlay: (info: ChapterInfo) => void;
+  /** Aquí se deja qué hacer con «atrás» del navegador o del celular (NovenaApp lo intercepta). */
+  backRef: RefObject<(() => void) | null>;
 };
 
 // Pantalla completa del capítulo: el lienzo de Phaser y, encima, la interfaz en React
@@ -28,7 +30,7 @@ type Props = {
 // un mínimo para que no parpadee, y la historia empieza cuando se va. Si algo no se puede descargar,
 // la portada ofrece reintentar.
 // Las ventanas usan <dialog> nativo (components/modal.tsx): atrapan el foco y se cierran con
-// Escape o «atrás».
+// Escape o «atrás». Fuera de ellas, «atrás» abre la pausa (ver backRef).
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 /** Cuánto se ve la pista de un objeto antes de cerrarse sola. */
@@ -41,7 +43,7 @@ const COVER_FADE_MS = 350;
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, Math.max(0, ms)));
 
-export function GameView({ info, startAt, next, onExit, onComplete, onPlay }: Props) {
+export function GameView({ info, startAt, next, onExit, onComplete, onPlay, backRef }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [bus] = useState(() => new NovenaBus());
   const [dialog, setDialog] = useState<{ id: number; lines: ResolvedLine[] } | null>(null);
@@ -199,6 +201,20 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay }: Pr
   useEffect(() => {
     bus.emit("pause", menuOpen);
   }, [bus, menuOpen]);
+
+  // «Atrás» (el botón del navegador o el gesto de volver del celular) no sale de la página: abre la
+  // pausa, y con la pausa abierta la cierra. En la portada o en el cierre del capítulo vuelve al mapa.
+  // Donde el navegador cierra las ventanas con «atrás» (Chrome en Android), el <dialog> se cierra solo
+  // y esto no llega a pasar.
+  useEffect(() => {
+    backRef.current = () => {
+      if (finished || phase !== "playing") onExit();
+      else setMenuOpen((open) => !open);
+    };
+    return () => {
+      backRef.current = null;
+    };
+  }, [backRef, finished, phase, onExit]);
 
   // Escape abre el menú (dentro del menú, Escape lo cierra: eso lo hace el <dialog>).
   useEffect(() => {

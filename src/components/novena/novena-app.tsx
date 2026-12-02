@@ -15,6 +15,15 @@ type Playing = { info: ChapterInfo; startAt?: string };
 /** Si se pasa de un capítulo a otro en el mapa, se espera este rato antes de precargar el elegido. */
 const PREFETCH_DELAY_MS = 150;
 
+/**
+ * Marca de la entrada del historial que se agrega al jugar un capítulo. Así «atrás» (el botón del
+ * navegador o el gesto de volver del celular) no sale de la página: vuelve a esa entrada y el juego
+ * abre la pausa (ver `backRef` en GameView).
+ */
+const GAME_ENTRY = "novenaJuego";
+const isGameEntry = () => !!(window.history.state as Record<string, unknown> | null)?.[GAME_ENTRY];
+const pushGameEntry = () => window.history.pushState({ [GAME_ENTRY]: true }, "");
+
 /** Solo en desarrollo: /novena?cap=plantilla juega `_plantilla.ts`, sin guardarla como completada. */
 const PLANTILLA: ChapterInfo | undefined =
   process.env.NODE_ENV === "production"
@@ -42,6 +51,12 @@ export function NovenaApp() {
   const [playing, setPlaying] = useState<Playing | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const prefetchTimer = useRef<number | undefined>(undefined);
+  /** Lo que hace el juego con «atrás»: lo pone GameView mientras se juega. */
+  const backRef = useRef<(() => void) | null>(null);
+  const playingRef = useRef(false);
+  /** El próximo `popstate` lo causa la página al sacar su propia entrada: no es un «atrás» de la persona. */
+  const ownPop = useRef(false);
+  const reloadChecked = useRef(false);
 
   const doneCount = main.filter((c) => completed[c.slug]).length;
   // La estrella va al primer capítulo jugable sin completar (los «Próximamente» se saltan).
@@ -51,7 +66,47 @@ export function NovenaApp() {
     if (!info.load) return;
     setSelected(info);
     setPlaying({ info, startAt });
+    // Una entrada en el historial mientras se juega (al pasar al capítulo siguiente ya está).
+    playingRef.current = true;
+    if (!isGameEntry()) pushGameEntry();
   }, []);
+
+  /** Sale del capítulo al mapa y saca la entrada del historial que se agregó al jugar. */
+  const exit = useCallback(() => {
+    setPlaying(null);
+    playingRef.current = false;
+    if (isGameEntry()) {
+      ownPop.current = true;
+      window.history.back();
+    }
+  }, []);
+
+  // «Atrás» mientras se juega: se vuelve a poner la entrada del juego y GameView decide (abrir o cerrar
+  // la pausa, o volver al mapa desde la portada o el cierre). En el mapa, «atrás» sale de la página.
+  useEffect(() => {
+    // Si se recargó la página dentro de un capítulo, su entrada quedó en el historial: se descarta, para
+    // que «atrás» desde el mapa no se quede en la misma página. Una sola vez (StrictMode corre esto dos veces).
+    if (!reloadChecked.current) {
+      reloadChecked.current = true;
+      if (isGameEntry() && !playingRef.current) {
+        ownPop.current = true;
+        window.history.back();
+      }
+    }
+    const onPop = () => {
+      if (ownPop.current) {
+        ownPop.current = false;
+        if (playingRef.current && !isGameEntry()) pushGameEntry();
+        return;
+      }
+      if (!playingRef.current) return;
+      pushGameEntry();
+      if (backRef.current) backRef.current();
+      else exit();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [exit]);
 
   /** Precarga un capítulo jugable; si se elige otro enseguida, solo el último. */
   const prefetch = (info: ChapterInfo) => {
@@ -86,9 +141,10 @@ export function NovenaApp() {
         info={playing.info}
         startAt={playing.startAt}
         next={isTemplate ? undefined : chapters[i + 1]}
-        onExit={() => setPlaying(null)}
+        onExit={exit}
         onComplete={isTemplate ? () => {} : complete}
         onPlay={(info) => play(info)}
+        backRef={backRef}
       />
     );
   }
