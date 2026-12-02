@@ -86,7 +86,7 @@ Un capítulo es **un archivo de datos**, sin lógica de juego. El motor (`src/ga
 
 - `_plantilla.ts` es el punto de partida y trae **un ejemplo de cada pieza** del motor. Se juega en `/novena?cap=plantilla` (en desarrollo), así se ve cómo funciona cada una antes de usarla.
 - `08-pastores.ts` es un capítulo real completo.
-- `02-anunciacion.ts` usa un barrio con vida: vecinos con rutina, animales que pasean y una gallina que huye.
+- `02-anunciacion.ts` usa un barrio con vida (vecinos con rutina, animales que pasean y una gallina que huye) y un salto de tiempo con `fade`.
 
 **¿Qué necesito para…?**
 
@@ -144,6 +144,7 @@ Para que la escena se mueva:
 | `move` | Un personaje (o `"player"`) camina hasta una casilla de su mapa y se espera a que llegue: `{ type: "move", actor: "posadero", to: [12, 6] }`. `ms` es lo que tarda cada paso (por defecto 220). Los que flotan van en línea recta. Si estaba acompañando al jugador, deja de hacerlo |
 | `join` / `leave` | Alguien empieza o deja de **acompañar** al jugador: camina detrás de él, no le tapa el paso y pasa con él a otros mapas (María con José, el burro). Se le puede hablar como siempre |
 | `zoom` | Acerca (más de 1) o aleja (menos de 1) la cámara respecto de lo normal; `1` la deja como estaba. Por ejemplo, `{ type: "zoom", to: 0.5, ms: 1200 }` para ver el cielo lleno de ángeles |
+| `fade` | Funde la pantalla a oscuras (`mode: "out"`) o la vuelve a mostrar (`"in"`), en `ms` (por defecto 800). Sirve para un salto de tiempo: a oscuras se dice «Pocos días después…» y se lleva al jugador a otro lugar con `travel`, que así no hace su propio fundido. El validador avisa si una lista de acciones termina a oscuras |
 
 Cualquier acción puede llevar `when` (la misma condición de «Banderas», más abajo): solo se hace si se cumple. Por ejemplo, `{ type: "say", dialog: "nos-vemos", when: { flags: ["va-a-la-fiesta"] } }`.
 
@@ -252,7 +253,7 @@ Para que el mapa no se sienta quieto, las personas y los animales pueden moverse
 { id: "cabra", name: "Cabra", kind: "animal", at: [10, 13], color: 0x8b7d6b, wander: 2 },
 ```
 
-**Huir (`flee`).** Mientras `when` se cumple (sin `when`, siempre), si el jugador se acerca a `radius` casillas o menos (por defecto 3), se aleja, al principio más rápido de lo que camina el jugador. Mientras lo persiguen se va cansando: más o menos a los dos tercios de `tireMs` (por defecto 15 000, 15 s) ya se lo alcanza, y al llegar a `tireMs` se queda quieto, jadeando. También se lo puede acorralar contra un muro. Se atrapa hablándole, así que va con la meta `talk` y un caso de `talk` que lo recoge:
+**Huir (`flee`).** Mientras `when` se cumple (sin `when`, siempre), si el jugador se acerca a `radius` casillas o menos (por defecto 3), se aleja, al principio más rápido de lo que camina el jugador. Mientras lo persiguen se va cansando: más o menos a los dos tercios de `tireMs` (por defecto 15 000, 15 s) ya se lo alcanza, y al llegar a `tireMs` se queda quieto, jadeando. Al huir elige el lado con más espacio para seguir escapando, no solo el más lejano, así que no se mete solo en un rincón; aun así, si se lo acorrala contra un muro se lo atrapa antes. **Ubícalo en un lugar abierto, con algo alrededor de lo que dar vueltas (un árbol, un pozo)**: en un patio sin salida se lo atrapa enseguida. Se atrapa hablándole, así que va con la meta `talk` y un caso de `talk` que lo recoge:
 
 ```ts
 { id: "pinta", name: "Pinta", kind: "animal", at: [25, 6], color: 0xd9c9a8, wander: 2,

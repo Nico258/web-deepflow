@@ -284,6 +284,8 @@ export function validateChapter(chapter: Chapter): ChapterReport {
    * quiera, así que solo se revisa que lo que usan exista.
    */
   const runActions = (actions: Action[] | undefined, where: string, simulate = true) => {
+    /** Si la lista deja la pantalla a oscuras (`fade` "out" sin un "in" después). */
+    let dark = false;
     for (const a of actions ?? []) {
       checkWhen(a.when, `${where}, \`${a.type}\``);
       switch (a.type) {
@@ -354,8 +356,13 @@ export function validateChapter(chapter: Chapter): ChapterReport {
         case "wait":
           if (a.ms < 0) errors.push(`${where}: \`wait\` tiene un tiempo negativo.`);
           break;
+        case "fade":
+          if (a.ms !== undefined && a.ms < 0) errors.push(`${where}: \`fade\` tiene un tiempo negativo.`);
+          dark = a.mode === "out";
+          break;
       }
     }
+    if (dark) warnings.push(`${where}: termina con \`fade\` "out" y sin un "in" después; la pantalla queda a oscuras.`);
   };
 
   const seenSteps = new Set<string>();

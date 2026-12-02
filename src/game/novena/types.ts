@@ -61,6 +61,12 @@ type ActionKind =
   /** Lleva al jugador a otro mapa del capítulo (o a otra casilla del mismo), con un fundido. */
   | { type: "travel"; map: string; at: Tile }
   /**
+   * Funde la pantalla a oscuras ("out") o la vuelve a mostrar ("in"), en `ms` (por defecto 800). Entre
+   * los dos se puede decir algo («Pocos días después…») o llevar al jugador a otro lugar con `travel`,
+   * que a oscuras no hace su propio fundido. Para un salto de tiempo.
+   */
+  | { type: "fade"; mode: "out" | "in"; ms?: number }
+  /**
    * Hace caminar a un personaje (o a "player") hasta una casilla de su mapa, y espera a que llegue.
    * `ms`: cuánto tarda cada paso (por defecto 220). Los que flotan van en línea recta.
    * Si el personaje estaba acompañando al jugador (`join`), deja de hacerlo.

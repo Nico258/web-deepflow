@@ -91,7 +91,9 @@ type Sheep = { tile: Tile; home: Tile; view: Figure; penned: boolean; moving: bo
  * - `home`: alrededor de dónde pasea. `stop`: la parada de la rutina hacia la que va.
  * - `waitUntil`: hasta cuándo se queda quieto. `stuckSince`: desde cuándo no puede avanzar.
  * - `chatting`: está en una parada con `chat`. `bubble`: el «…» que se ve si conversa con alguien.
- * - `chaseMs`: cuánto lo han perseguido (para cansarse). `tired`: ya no huye.
+ * - `chaseMs`: cuánto lo han perseguido (para cansarse). `fleeUntil`: cuándo puede dar el próximo paso
+ *   huyendo (aparte de `waitUntil`: una pausa de paseo no lo deja quieto cuando el jugador se acerca).
+ *   `tired`: ya no huye.
  */
 type Stroll = {
   home: Tile;
@@ -102,6 +104,7 @@ type Stroll = {
   chatting: boolean;
   bubble?: Phaser.GameObjects.Text;
   chaseMs: number;
+  fleeUntil: number;
   tired: boolean;
 };
 
@@ -212,6 +215,8 @@ export class ChapterScene extends Phaser.Scene {
   private party: Person[] = [];
   /** Zoom respecto del normal (acción `zoom`). */
   private zoomFactor = 1;
+  /** Si la pantalla quedó a oscuras con la acción `fade` "out". */
+  private faded = false;
   /** Cuánto ocupa arriba la interfaz de React (barra y objetivo), en píxeles de pantalla. */
   private topInset = 0;
   /** Lo último que se avisó de lo que lleva el jugador, para no repetir. */
@@ -282,7 +287,7 @@ export class ChapterScene extends Phaser.Scene {
       if (actor.floating && !person.hidden) this.startBob(person);
       this.people.set(actor.id, person);
       if (!actor.floating && (actor.wander || actor.routine?.length || actor.flee))
-        this.strolls.set(person, { home: [...actor.at], stop: 0, waitUntil: 0, moving: false, stuckSince: 0, chatting: false, chaseMs: 0, tired: false });
+        this.strolls.set(person, { home: [...actor.at], stop: 0, waitUntil: 0, moving: false, stuckSince: 0, chatting: false, chaseMs: 0, fleeUntil: 0, tired: false });
     }
 
     this.playerTile = [...this.chapter.player.at];
@@ -457,8 +462,9 @@ export class ChapterScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.2, 0.2);
   }
 
-  /** Cambia de mapa con un fundido a oscuro. */
+  /** Cambia de mapa con un fundido a oscuro (si la pantalla ya está a oscuras por `fade`, sin fundido). */
   private async travel(id: string, at: Tile) {
+    if (this.faded) return this.switchMap(id, at);
     const cam = this.cameras.main;
     cam.fadeOut(220, 11, 16, 32);
     await this.wait(220);
@@ -681,6 +687,11 @@ export class ChapterScene extends Phaser.Scene {
     this.stepIndex = i;
     const step = this.step;
     if (!step) {
+      // Si el guion terminó a oscuras, se vuelve a ver antes del cierre.
+      if (this.faded) {
+        this.faded = false;
+        this.cameras.main.fadeIn(300, 11, 16, 32);
+      }
       this.done = true;
       this.refreshAlerts();
       this.bus.emit("hint", { text: null, show: false });
@@ -845,6 +856,14 @@ export class ChapterScene extends Phaser.Scene {
         return;
       case "travel":
         return this.travel(a.map, a.at);
+      case "fade": {
+        // A oscuras queda así hasta un `fade` "in": entre medio se puede contar algo o cambiar de lugar.
+        const ms = a.ms ?? 800;
+        this.faded = a.mode === "out";
+        if (this.faded) cam.fadeOut(ms, 11, 16, 32);
+        else cam.fadeIn(ms, 11, 16, 32);
+        return this.wait(ms);
+      }
       case "move":
         return this.moveActor(a.actor, a.to, a.ms ?? MOVE_MS);
       case "join":
@@ -1226,11 +1245,19 @@ export class ChapterScene extends Phaser.Scene {
   //   mueven los que están en el mapa del jugador; los demás esperan donde quedaron.
   private ambientTick() {
     const targets = this.talkTargets();
-    for (const [p, s] of this.strolls) this.ambient(p, s, targets, AMBIENT_TICK_MS);
+    for (const [p, s] of this.strolls) {
+      // Quien huye se cansa mientras lo persiguen (el jugador cerca), también mientras corre; no
+      // mientras el jugador hace otra cosa ni durante los diálogos.
+      if (!this.busy && this.isHere(p) && this.runsAway(p)) {
+        const radius = p.actor.flee!.radius ?? FLEE_DEFAULTS.radius;
+        if (manhattan(p.tile, this.playerTile) <= radius + 3) s.chaseMs += AMBIENT_TICK_MS;
+      }
+      this.ambient(p, s, targets);
+    }
   }
 
-  /** Un turno de quien pasea, sigue su rutina o huye. `dt`: cuánto pasó desde el turno anterior. */
-  private ambient(p: Person, s: Stroll, targets: Person[], dt: number) {
+  /** Un turno de quien pasea, sigue su rutina o huye. */
+  private ambient(p: Person, s: Stroll, targets: Person[]) {
     if (s.moving || s.tired || !this.isHere(p) || this.party.includes(p)) return;
     const now = this.time.now;
     if (this.runsAway(p)) {
@@ -1238,19 +1265,17 @@ export class ChapterScene extends Phaser.Scene {
       const flee = p.actor.flee!;
       const radius = flee.radius ?? FLEE_DEFAULTS.radius;
       const dist = manhattan(p.tile, this.playerTile);
-      // Se cansa mientras lo persiguen (el jugador cerca), no mientras el jugador hace otra cosa.
-      if (dist <= radius + 3) s.chaseMs += dt;
       const tireMs = flee.tireMs ?? FLEE_DEFAULTS.tireMs;
       if (s.chaseMs >= tireMs) return this.tire(p, s);
       if (dist <= radius) {
-        if (now < s.waitUntil) return;
-        const to = this.runAwayChoice(p);
-        if (!to) return;
+        if (now < s.fleeUntil) return;
         // Paso y pausa: rápido al principio; se pone más lento que el jugador hacia los dos tercios.
         const f = tireMs > 0 ? s.chaseMs / tireMs : 1;
         const total = FLEE_MS.fresh + (FLEE_MS.tired - FLEE_MS.fresh) * f ** 3;
+        const to = this.runAwayChoice(p, total / STEP_MS);
+        if (!to) return;
         s.home = [...to];
-        s.waitUntil = now + total;
+        s.fleeUntil = s.waitUntil = now + total;
         this.strollStep(p, s, to, total * 0.75);
         return;
       }
@@ -1329,8 +1354,8 @@ export class ChapterScene extends Phaser.Scene {
         s.moving = false;
         this.updateLabels();
         const rest = s.waitUntil - this.time.now;
-        if (rest > 0 && rest < AMBIENT_TICK_MS) this.time.delayedCall(rest, () => this.ambient(p, s, this.talkTargets(), 0));
-        else this.ambient(p, s, this.talkTargets(), 0);
+        if (rest > 0 && rest < AMBIENT_TICK_MS) this.time.delayedCall(rest, () => this.ambient(p, s, this.talkTargets()));
+        else this.ambient(p, s, this.talkTargets());
       },
     });
   }
@@ -1342,17 +1367,45 @@ export class ChapterScene extends Phaser.Scene {
   }
 
   /**
-   * Adónde huye: lejos del jugador, sin pegarse a muros (si no, termina en un rincón). Si está
-   * acorralado no se mueve: ahí se lo puede atrapar aunque no se haya cansado.
+   * Adónde huye. No basta con alejarse: así termina en un rincón sin salida. Elige el paso desde el que
+   * tiene más «terreno propio»: casillas a las que llega antes que el jugador, contando lo que tarda
+   * cada uno por paso (`ratio`: su paso respecto del del jugador; menos de 1, es más rápido). Un rincón
+   * deja poco terreno propio y un lugar abierto, mucho. Si está acorralado no se mueve: ahí se lo
+   * puede atrapar aunque no se haya cansado.
    */
-  private runAwayChoice(p: Person): Tile | undefined {
-    const [px, py] = this.playerTile;
-    const d2 = (t: Tile) => (t[0] - px) ** 2 + (t[1] - py) ** 2;
-    const now = d2(p.tile);
-    const walls = (t: Tile) => DIRS.filter(([dx, dy]) => SOLID.has(this.tileAt([t[0] + dx, t[1] + dy]))).length;
-    const options = DIRS.map(([dx, dy]): Tile => [p.tile[0] + dx, p.tile[1] + dy]).filter((t) => this.strollFree(p, t) && d2(t) >= now);
+  private runAwayChoice(p: Person, ratio: number): Tile | undefined {
+    const w = this.grid[0]?.length ?? 0;
+    const key = (t: Tile) => t[1] * w + t[0];
+    const open = (t: Tile) => !SOLID.has(this.tileAt(t)) && !this.exitAt(t) && !this.sheepAt(t) && (this.personAt(t) ?? p) === p;
+    /** Pasos caminando desde una casilla a cada otra (sin contar `skip`). */
+    const walk = (from: Tile, skip?: Tile) => {
+      const dist = new Map<number, number>([[key(from), 0]]);
+      const queue: Tile[] = [from];
+      for (let i = 0; i < queue.length; i++) {
+        const cur = queue[i];
+        for (const [dx, dy] of DIRS) {
+          const n: Tile = [cur[0] + dx, cur[1] + dy];
+          if (dist.has(key(n)) || !open(n) || (skip && same(n, skip))) continue;
+          dist.set(key(n), dist.get(key(cur))! + 1);
+          queue.push(n);
+        }
+      }
+      return dist;
+    };
+    const player = walk(this.playerTile);
+    const theirs = (t: Tile) => player.get(key(t)) ?? Infinity;
+    /** Cuántas casillas alcanza antes que el jugador si da este paso (sin volver por donde estaba). */
+    const territory = (t: Tile) => {
+      let n = 0;
+      for (const [k, steps] of walk(t, p.tile)) {
+        const tile: Tile = [k % w, Math.floor(k / w)];
+        if ((steps + 1) * ratio < theirs(tile)) n++;
+      }
+      return n;
+    };
+    const options = DIRS.map(([dx, dy]): Tile => [p.tile[0] + dx, p.tile[1] + dy]).filter((t) => this.strollFree(p, t) && theirs(t) >= theirs(p.tile));
     if (!options.length) return undefined;
-    const score = (t: Tile) => d2(t) - now - 1.5 * walls(t);
+    const score = (t: Tile) => territory(t) * 10 + theirs(t);
     const best = Math.max(...options.map(score));
     return Phaser.Utils.Array.GetRandom(options.filter((t) => score(t) === best));
   }
