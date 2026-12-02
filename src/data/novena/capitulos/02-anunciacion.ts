@@ -187,7 +187,7 @@ const chapter: Chapter = {
         { at: [23, 5], wait: 3000 },
         { at: [27, 12], wait: 2500 },
       ],
-      talk: { default: "esdras" },
+      talk: { viaje: "esdras-viaje", default: "esdras" },
     },
     // Jonatán corre alrededor de la plaza.
     {
@@ -439,6 +439,11 @@ const chapter: Chapter = {
     "noa-viaje": [{ who: "noa", text: "¡Buen viaje! Te guardo la granada más bonita. Bueno, la menos golpeada." }],
     "hana-viaje": [{ who: "hana", text: "Pinta te va a extrañar. Bueno, Pinta no. Pero yo sí." }],
     "raquel-viaje": [{ who: "raquel", text: "Saluda a tu parienta de mi parte. Y abrígate, que en las montañas hace frío." }],
+    "esdras-viaje": [
+      { who: "esdras", text: "¿De viaje, María? ¿Y qué le digo a José cuando pregunte por ti? Porque va a preguntar." },
+      { who: "player", text: "Que fui a ver a mi parienta Elisabet. Y que lo veré a la vuelta." },
+      { who: "esdras", text: "Se lo digo. Aunque ya sé lo que va a contestar: que te cuides mucho." },
+    ],
     "jonatan-viaje": [{ who: "jonatan", text: "¿Puedo ir? ¿No? Bueno, me quedo cuidando a Pinta." }],
     salida: [
       { who: "narrator", text: "María deja atrás el barrio, rumbo a las montañas de Judea." },
