@@ -31,6 +31,7 @@ const chapter: Chapter = {
       color: 0x7596a3,
       talk: [
         { when: { not: ["tiene-agua", "agua-miriam"] }, dialog: "llena-cantaro", set: "tiene-agua" },
+        { when: { flags: ["agua-miriam"] }, dialog: "pozo-despues" },
         { dialog: "pozo-otra-vez" },
       ],
     },
@@ -72,7 +73,7 @@ const chapter: Chapter = {
       color: 0xfffbe8,
       hidden: true,
       floating: true,
-      talk: { mensaje: "anuncio", default: "despedida" },
+      talk: { mensaje: "anuncio" },
     },
   ],
 
@@ -83,7 +84,7 @@ const chapter: Chapter = {
     {
       id: "agua",
       objective: "Llena el cántaro en el pozo",
-      hint: "El pozo está al otro lado del patio, junto al camino.",
+      hint: "Sigue el camino de tierra desde la puerta de la casa: el pozo está al final, hacia el este.",
       goal: { type: "talk", actor: "pozo" },
     },
     {
@@ -95,9 +96,10 @@ const chapter: Chapter = {
     {
       id: "casa",
       objective: "Vuelve a casa",
-      hint: "Regresa por la abertura del muro, al oeste del patio.",
-      goal: { type: "reach", zone: { x: 2, y: 4, w: 3, h: 3 } },
+      hint: "Vuelve por el camino de tierra hasta la puerta de la casa, al oeste.",
+      goal: { type: "reach", zone: { x: 1, y: 1, w: 6, h: 9 } },
       onDone: [
+        { type: "unset", flag: "tiene-agua" },
         { type: "say", dialog: "regreso" },
         { type: "lighting", mode: "glory" },
         // Gabriel aparece cerca del umbral, así la cámara ve la aparición y el camino hasta la puerta.
@@ -111,7 +113,7 @@ const chapter: Chapter = {
     {
       id: "mensaje",
       objective: "Escucha a Gabriel",
-      hint: "Gabriel llegó al umbral de la casa.",
+      hint: "Gabriel espera afuera, junto a la puerta de la casa.",
       goal: { type: "talk", actor: "gabriel" },
       onDone: [
         { type: "hide", actor: "gabriel" },
@@ -124,9 +126,9 @@ const chapter: Chapter = {
   dialogs: {
     intro: [
       { who: "narrator", text: "Nazaret despierta. María ya piensa en el agua, el pan y todo lo que quiere resolver antes del calor." },
-      { who: "player", text: "Primero el pozo. Después puedo ayudar a Noa con su cesta." },
-      { who: "narrator", text: "El cántaro vacío espera junto a la puerta." },
-      { who: "narrator", text: "El patio conecta la casa con el camino al pozo." },
+      { who: "narrator", text: "Miriam rompió el asa de su cántaro, y Noa siempre pelea con su cesta de granadas." },
+      { who: "player", text: "Primero el pozo. Así le llevo agua a Miriam, y de paso ayudo a Noa." },
+      { who: "narrator", text: "El camino de tierra va de la puerta de la casa hasta el pozo." },
     ],
     "llena-cantaro": [
       { who: "narrator", text: "María baja el cántaro vacío por la cuerda." },
@@ -134,15 +136,16 @@ const chapter: Chapter = {
       { who: "player", text: "Listo. Ahora puedo llevarle un poco a Miriam." },
     ],
     "pozo-otra-vez": [{ who: "narrator", text: "El cántaro ya está lleno. Mejor no derramarlo en el camino." }],
+    "pozo-despues": [{ who: "narrator", text: "Ya hay agua para la casa y para Miriam. El pozo puede descansar." }],
     hana: [
-      { who: "hana", text: "María, ¿vas al pozo? Después de barrer, el polvo siempre encuentra el camino de vuelta." },
+      { who: "hana", text: "¡Buenos días, María! Llevo toda la mañana barriendo, y el polvo siempre encuentra el camino de vuelta." },
       { who: "player", text: "Y yo creía que barrer era la parte rápida." },
       { who: "hana", text: "Yo también, hasta que conocí el viento de Nazaret." },
-      { who: "player", text: "Si encuentro al viento, le pediré que devuelva la escoba." },
+      { who: "player", text: "Si me cruzo con el viento, le pediré que barra él." },
     ],
     "hana-otra-vez": [{ who: "hana", text: "Gracias por saludar, María. Voy a ganarle al polvo esta vez." }],
     noa: [
-      { who: "noa", text: "¡María! ¿Me ayudas con esta cesta? Las granadas no quieren quedarse quietas." },
+      { who: "noa", text: "¡María! Llegas justo: otra vez esta cesta. Las granadas no quieren quedarse quietas." },
       { who: "player", text: "¿Cómo se escapa una granada?" },
       { who: "noa", text: "Mira: ruedan justo cuando termino de acomodarlas." },
       { who: "player", text: "La atrapo. Ahora sí, cesta derecha y granadas quietas." },
@@ -153,8 +156,8 @@ const chapter: Chapter = {
       { who: "miriam", text: "Qué bueno verte, María. Se rompió el asa de mi cántaro." },
       { who: "player", text: "Traje agua del pozo. Toma un poco." },
       { who: "miriam", text: "Gracias. Ya puedo regar mis hierbas sin volver al pozo." },
-      { who: "player", text: "Yo regreso a casa antes de que el camino se caliente." },
-      { who: "miriam", text: "Que llegues pronto. El sol ya está subiendo." },
+      { who: "player", text: "Sigo con lo mío antes de que el camino se caliente." },
+      { who: "miriam", text: "Anda, que el sol ya está subiendo." },
     ],
     "miriam-sin-agua": [{ who: "miriam", text: "Se me rompió el asa del cántaro. ¿Vas al pozo?" }],
     "miriam-otra-vez": [{ who: "miriam", text: "Gracias por el agua, María. Mis hierbas ya no tienen sed." }],
@@ -180,7 +183,7 @@ const chapter: Chapter = {
     ],
     despedida: [
       { who: "narrator", text: "La visita termina. María se queda pensando en todo lo que acaba de escuchar." },
-      { who: "narrator", text: "Sabe que pronto tendrá que viajar a las montañas para visitar a Elisabet." },
+      { who: "narrator", text: "Decide ir pronto a las montañas para visitar a Elisabet." },
     ],
   },
 
