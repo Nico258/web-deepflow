@@ -30,6 +30,23 @@ export function validateChapter(chapter: Chapter): ChapterReport {
   };
   const letter = (t: Tile, map = MAIN_MAP) => (inside(t, map) ? grids.get(map)![t[1]][t[0]] : "#");
   const zoneInside = (z: Zone, map = MAIN_MAP) => z.w > 0 && z.h > 0 && inside([z.x, z.y], map) && inside([z.x + z.w - 1, z.y + z.h - 1], map);
+  /** Casillas a las que se llega caminando desde `from` en un mapa, sin pisar salidas (como quien pasea). */
+  const walkableFrom = (from: Tile, map: string) => {
+    const exits = mapOf(chapter, map)?.exits ?? [];
+    const k = (t: Tile) => `${t[0]},${t[1]}`;
+    const seen = new Set([k(from)]);
+    const queue: Tile[] = [from];
+    while (queue.length) {
+      const cur = queue.shift()!;
+      for (const [dx, dy] of DIRS) {
+        const n: Tile = [cur[0] + dx, cur[1] + dy];
+        if (seen.has(k(n)) || !inside(n, map) || SOLID.has(letter(n, map)) || exits.some((e) => same(e.at, n))) continue;
+        seen.add(k(n));
+        queue.push(n);
+      }
+    }
+    return (t: Tile) => seen.has(k(t));
+  };
 
   // ───────── Mapas ─────────
   if (chapter.maps?.[MAIN_MAP]) errors.push(`\`maps\`: «${MAIN_MAP}» es el id del mapa principal (\`map\`); usa otro nombre.`);
@@ -95,6 +112,33 @@ export function validateChapter(chapter: Chapter): ChapterReport {
         if (!chapter.dialogs[dialog]) errors.push(`${where}: en el paso «${key}» abre el diálogo «${dialog}», que no existe.`);
         if (key !== "default" && !stepIds.has(key)) errors.push(`${where}: \`talk\` usa «${key}», que no es un paso ni «default».`);
       }
+
+    // Pasear, rutina y huir.
+    const moves = (["wander", "routine", "flee"] as const).filter((k) => a[k] !== undefined);
+    if (moves.length && (a.floating || a.kind === "object")) errors.push(`${where}: \`${moves[0]}\` no sirve para ${a.floating ? "los que flotan" : "un objeto"}.`);
+    if (a.wander !== undefined && a.routine !== undefined) errors.push(`${where}: tiene \`wander\` y \`routine\`; usa uno de los dos.`);
+    if (a.wander !== undefined && !(Number.isInteger(a.wander) && a.wander >= 1)) errors.push(`${where}: \`wander\` es cuántas casillas se aleja: un entero de 1 o más.`);
+    if (a.pace !== undefined && a.pace < 60) errors.push(`${where}: \`pace\` es muy bajo (mínimo 60).`);
+    if (a.routine && grids.has(am)) {
+      if (!a.routine.length) errors.push(`${where}: \`routine\` está vacía.`);
+      const exits = mapOf(chapter, am)?.exits ?? [];
+      const canWalk = walkableFrom(a.at, am);
+      a.routine.forEach((stop, i) => {
+        const what = `${where}, parada ${i + 1} de \`routine\``;
+        if (!inside(stop.at, am) || SOLID.has(letter(stop.at, am))) errors.push(`${what}: ${fmt(stop.at)} no se puede pisar o está fuera de ${mapLabel(am)}.`);
+        else if (exits.some((e) => same(e.at, stop.at))) errors.push(`${what}: ${fmt(stop.at)} es una salida entre mapas, y quien pasea no las pisa.`);
+        else if (!canWalk(stop.at)) errors.push(`${what}: no se puede llegar caminando desde ${fmt(a.at)}.`);
+        if (stop.wait !== undefined && stop.wait < 0) errors.push(`${what}: \`wait\` no puede ser negativo.`);
+      });
+      if (a.routine.length === 1 && same(a.routine[0].at, a.at)) warnings.push(`${where}: su única parada de \`routine\` es donde ya está; no se va a mover.`);
+    }
+    if (a.flee) {
+      const what = `${where}, \`flee\``;
+      if (a.flee.radius !== undefined && a.flee.radius < 1) errors.push(`${what}: \`radius\` debe ser 1 o más.`);
+      if (a.flee.tireMs !== undefined && a.flee.tireMs < 0) errors.push(`${what}: \`tireMs\` no puede ser negativo.`);
+      checkWhen(a.flee.when, what);
+      if (!a.talk) warnings.push(`${where}: huye, pero no tiene \`talk\`; al alcanzarlo no pasa nada.`);
+    }
   }
   const solidActors = chapter.actors.filter((a) => !a.floating);
   solidActors.forEach((a, i) =>
@@ -240,6 +284,8 @@ export function validateChapter(chapter: Chapter): ChapterReport {
    * quiera, así que solo se revisa que lo que usan exista.
    */
   const runActions = (actions: Action[] | undefined, where: string, simulate = true) => {
+    /** Si la lista deja la pantalla a oscuras (`fade` "out" sin un "in" después). */
+    let dark = false;
     for (const a of actions ?? []) {
       checkWhen(a.when, `${where}, \`${a.type}\``);
       switch (a.type) {
@@ -310,8 +356,13 @@ export function validateChapter(chapter: Chapter): ChapterReport {
         case "wait":
           if (a.ms < 0) errors.push(`${where}: \`wait\` tiene un tiempo negativo.`);
           break;
+        case "fade":
+          if (a.ms !== undefined && a.ms < 0) errors.push(`${where}: \`fade\` tiene un tiempo negativo.`);
+          dark = a.mode === "out";
+          break;
       }
     }
+    if (dark) warnings.push(`${where}: termina con \`fade\` "out" y sin un "in" después; la pantalla queda a oscuras.`);
   };
 
   const seenSteps = new Set<string>();

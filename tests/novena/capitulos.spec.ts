@@ -103,7 +103,7 @@ for (const info of playable) {
         continue;
       }
 
-      // Una vez por capítulo: «Menú» a mitad del juego abre la pausa, y se puede seguir jugando.
+      // Una vez por capítulo: «Menú» a mitad del juego abre la pausa, y se puede seguir jugando. Lo mismo con «atrás».
       if (!exitChecked) {
         exitChecked = true;
         const menuButton = page.getByRole("button", { name: "Menú" });
@@ -112,6 +112,12 @@ for (const info of playable) {
         const menu = page.getByRole("dialog", { name: "Pausa" });
         await expect(menu).toBeVisible();
         await expect(menu.getByRole("button", { name: "Salir al mapa" })).toBeVisible();
+        await menu.getByRole("button", { name: "Seguir jugando" }).click();
+        await expect(menu).toBeHidden();
+        // «Atrás» (el botón del navegador o el gesto de volver del celular) abre la pausa en vez de salir.
+        await page.goBack({ waitUntil: "commit" });
+        await expect(menu, "«Atrás» no abrió la pausa").toBeVisible();
+        await expect(page).toHaveURL(/\/novena/);
         await menu.getByRole("button", { name: "Seguir jugando" }).click();
         await expect(menu).toBeHidden();
         continue;

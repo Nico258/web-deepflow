@@ -61,6 +61,12 @@ type ActionKind =
   /** Lleva al jugador a otro mapa del capítulo (o a otra casilla del mismo), con un fundido. */
   | { type: "travel"; map: string; at: Tile }
   /**
+   * Funde la pantalla a oscuras ("out") o la vuelve a mostrar ("in"), en `ms` (por defecto 800). Entre
+   * los dos se puede decir algo («Pocos días después…») o llevar al jugador a otro lugar con `travel`,
+   * que a oscuras no hace su propio fundido. Para un salto de tiempo.
+   */
+  | { type: "fade"; mode: "out" | "in"; ms?: number }
+  /**
    * Hace caminar a un personaje (o a "player") hasta una casilla de su mapa, y espera a que llegue.
    * `ms`: cuánto tarda cada paso (por defecto 220). Los que flotan van en línea recta.
    * Si el personaje estaba acompañando al jugador (`join`), deja de hacerlo.
@@ -113,6 +119,21 @@ export type Exit = { at: Tile; to: string; arrive: Tile; when?: Condition; close
  */
 export type GameMap = { rows: string[]; lighting: Lighting; exits?: Exit[]; art?: string };
 
+/**
+ * Una parada de la rutina de un personaje (`routine`). Camina hasta `at` y se queda `wait` ms (por
+ * defecto 2500, con un poco de azar para que no se vea mecánico). Con `chat`, si al llegar hay otra
+ * persona al lado, se ve «…» sobre los dos: están conversando.
+ */
+export type RoutineStop = { at: Tile; wait?: number; chat?: boolean };
+
+/**
+ * Un personaje que huye del jugador y se cansa (la gallina que se escapó). Mientras `when` se cumple
+ * (sin `when`, siempre), si el jugador se acerca a `radius` casillas o menos, se aleja más rápido de
+ * lo que el jugador camina. Se va cansando mientras la persiguen: más o menos a los dos tercios de
+ * `tireMs` ya se la puede alcanzar, y al llegar a `tireMs` se queda quieta. Se atrapa hablándole.
+ */
+export type FleeConfig = { when?: Condition; radius?: number; tireMs?: number };
+
 export type Actor = {
   id: string;
   /** Se ve en los diálogos y encima del personaje cuando el jugador está a 3 casillas o menos. */
@@ -123,10 +144,30 @@ export type Actor = {
   /** Color del cuadro mientras no haya sprite. */
   color: number;
   /**
-   * `person` (por defecto) o `object`: una cosa del mapa (un cántaro, una canasta, el burro cargado…).
-   * Se toca y se «habla» con ella igual que con una persona; sin `talk`, es solo decoración.
+   * `person` (por defecto), `object` o `animal`.
+   * - `object`: una cosa del mapa (un cántaro, una canasta, el burro cargado…). Se toca y se «habla» con
+   *   ella igual que con una persona; sin `talk`, es solo decoración.
+   * - `animal`: una gallina, una cabra. Se dibuja más chico y, como los objetos, solo lleva nombre
+   *   encima si tiene `talk`.
    */
-  kind?: "person" | "object";
+  kind?: "person" | "object" | "animal";
+  /**
+   * Pasea al azar a no más de estas casillas de `at`, con pausas, cuando no hay una escena. Para dar vida
+   * al mapa (vecinos, gallinas). No se usa junto con `routine`.
+   */
+  wander?: number;
+  /**
+   * Camina por estas paradas, en orden y en bucle, cuando no hay una escena: de una casa a otra, a
+   * conversar con alguien en la plaza. No se usa junto con `wander`.
+   *
+   * Quien pasea o tiene rutina se detiene mientras tiene el «!», mientras el jugador está quieto a su
+   * lado o va a hablarle, y nunca pisa una salida entre mapas.
+   */
+  routine?: RoutineStop[];
+  /** Cuánto tarda cada paso al pasear o en la rutina, en ms. Por defecto 340 (220 los animales). */
+  pace?: number;
+  /** Huye del jugador y se cansa (ver `FleeConfig`). */
+  flee?: FleeConfig;
   /** Empieza oculto hasta una acción `show`. */
   hidden?: boolean;
   /** Flota y no bloquea el paso (ángeles). No lleva nombre encima: se presenta en el diálogo. */

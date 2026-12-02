@@ -31,6 +31,23 @@ const HOLD_MS = 220;
 const FREED_MS = 250;
 /** Cuánto tiempo en un paso sin cumplirlo hasta que su pista (`hint`) aparece sola. */
 const HINT_AFTER_MS = 60_000;
+/** Cada cuánto se revisa quién pasea, sigue su rutina o huye (ver `wander`, `routine` y `flee`). */
+const AMBIENT_TICK_MS = 100;
+/** Cuánto tarda cada paso al pasear o en una rutina, si el personaje no dice otra cosa (`pace`). */
+const STROLL_MS = { person: 340, animal: 220 };
+/** Cuánto se queda en una parada de su rutina, si no dice otra cosa (`wait`). */
+const ROUTINE_WAIT_MS = 2500;
+/** Si alguien no puede avanzar hacia su parada en este tiempo (le tapan el paso), sigue con la próxima. */
+const ROUTINE_STUCK_MS = 4000;
+/** Valores por defecto de `flee` (ver FleeConfig en types.ts). */
+const FLEE_DEFAULTS = { radius: 3, tireMs: 15_000 };
+/**
+ * Lo que tarda en dar cada paso quien huye (paso y pausa), al principio y cansado del todo. Al principio
+ * es más rápido que el jugador (STEP_MS); pasa a ser más lento hacia los dos tercios del cansancio.
+ */
+const FLEE_MS = { fresh: 100, tired: 300 };
+/** Después de cuánto de quedarse quieto a su lado el jugador, los que pasean lo esperan (quiere hablarles). */
+const IDLE_NEAR_MS = 350;
 
 /** Profundidades encima de los personajes: la luz, los brillos, lo que flota y las marcas. */
 const DEPTH = { light: DEPTH_TOP, glow: DEPTH_TOP + 1, floating: DEPTH_TOP + 2, mark: DEPTH_TOP + 3, arrow: DEPTH_TOP + 4 };
@@ -69,6 +86,27 @@ type Figure = Phaser.GameObjects.Container;
 type Person = { actor: Actor; map: string; tile: Tile; view: Figure; hidden: boolean; bob?: Phaser.Tweens.Tween };
 /** `home`: donde la dejaron (al empezar o tras huir); tranquila, pasta cerca de ahí. */
 type Sheep = { tile: Tile; home: Tile; view: Figure; penned: boolean; moving: boolean };
+/**
+ * Estado de quien pasea (`wander`), sigue una rutina (`routine`) o huye (`flee`).
+ * - `home`: alrededor de dónde pasea. `stop`: la parada de la rutina hacia la que va.
+ * - `waitUntil`: hasta cuándo se queda quieto. `stuckSince`: desde cuándo no puede avanzar.
+ * - `chatting`: está en una parada con `chat`. `bubble`: el «…» que se ve si conversa con alguien.
+ * - `chaseMs`: cuánto lo han perseguido (para cansarse). `fleeUntil`: cuándo puede dar el próximo paso
+ *   huyendo (aparte de `waitUntil`: una pausa de paseo no lo deja quieto cuando el jugador se acerca).
+ *   `tired`: ya no huye.
+ */
+type Stroll = {
+  home: Tile;
+  stop: number;
+  waitUntil: number;
+  moving: boolean;
+  stuckSince: number;
+  chatting: boolean;
+  bubble?: Phaser.GameObjects.Text;
+  chaseMs: number;
+  fleeUntil: number;
+  tired: boolean;
+};
 
 /**
  * `art`: los mapas de Tiled ya descargados, por id de mapa (solo los que tienen `art`; los demás se
@@ -84,7 +122,8 @@ export type DebugState = {
   goal: Step["goal"]["type"] | null;
   /**
    * Con quién hay que hablar: en `talk`, el de la meta; en `flags`, alguien cuyo diálogo de ahora
-   * marca una bandera que falta (si hay).
+   * marca una bandera que falta (si hay). No se da si esa persona huye (`flee`): no se la alcanza
+   * tocándola, así que se atrapa con `completeStep()`.
    */
   talkTo: string | null;
   /** Banderas marcadas. */
@@ -104,11 +143,11 @@ export type NovenaDebug = {
   scene: ChapterScene;
   state(): DebugState;
   /**
-   * Cumple la meta del paso actual como si se hubiera jugado: `talk` habla con el personaje,
-   * `reach` lleva al jugador a la zona, `herd` mete las ovejas al corral y `flags` habla con
-   * quien marca una bandera que falta (o, si nadie, las marca de una vez). Si hace falta, primero
-   * pasa al jugador al mapa donde está la persona o la zona. Devuelve false si en ese momento no
-   * se puede (hay un diálogo o una escena, o la meta es `auto`).
+   * Cumple la meta del paso actual como si se hubiera jugado: `talk` habla con el personaje (si huye,
+   * primero lo cansa), `reach` lleva al jugador a la zona, `herd` mete las ovejas al corral y `flags`
+   * habla con quien marca una bandera que falta (o, si nadie, las marca de una vez). Si hace falta,
+   * primero pasa al jugador al mapa donde está la persona o la zona. Devuelve false si en ese momento
+   * no se puede (hay un diálogo o una escena, o la meta es `auto`).
    */
   completeStep(): boolean;
   /** Pone al jugador en una casilla, sin animación. */
@@ -154,6 +193,8 @@ export class ChapterScene extends Phaser.Scene {
   private gateClosed = false;
   /** Flechas en el borde de la pantalla hacia las ovejas que no se ven. */
   private sheepArrows: Phaser.GameObjects.Triangle[] = [];
+  /** Flechas en el borde de la pantalla hacia lo que hace avanzar el paso y no se ve (ver updateGoalArrows). */
+  private goalArrows: Phaser.GameObjects.Triangle[] = [];
   /** Distancia de cada casilla al corral, caminando como oveja. */
   private penDistance: (t: Tile) => number = () => 0;
   private herdStartedAt = 0;
@@ -174,6 +215,8 @@ export class ChapterScene extends Phaser.Scene {
   private party: Person[] = [];
   /** Zoom respecto del normal (acción `zoom`). */
   private zoomFactor = 1;
+  /** Si la pantalla quedó a oscuras con la acción `fade` "out". */
+  private faded = false;
   /** Cuánto ocupa arriba la interfaz de React (barra y objetivo), en píxeles de pantalla. */
   private topInset = 0;
   /** Lo último que se avisó de lo que lleva el jugador, para no repetir. */
@@ -192,6 +235,10 @@ export class ChapterScene extends Phaser.Scene {
   private talkingWith: Person | null = null;
   /** Marca en la casilla adonde va el jugador después de tocar el mapa. */
   private destMark?: Phaser.GameObjects.Rectangle;
+  /** Quienes pasean, siguen una rutina o huyen, con su estado (ver `ambientTick`). */
+  private strolls = new Map<Person, Stroll>();
+  /** Cuándo dio el jugador su último paso: si está quieto al lado de alguien, ese alguien lo espera. */
+  private lastStepAt = 0;
 
   private keys!: Record<"up" | "down" | "left" | "right" | "w" | "a" | "s" | "d", Phaser.Input.Keyboard.Key>;
 
@@ -230,14 +277,17 @@ export class ChapterScene extends Phaser.Scene {
     this.grid = this.grids.get(MAIN_MAP)!;
 
     for (const actor of this.chapter.actors) {
-      // Los ángeles no llevan nombre encima (se presentan en el diálogo), ni los objetos de decoración.
-      const kind = actor.floating ? "angel" : actor.kind === "object" ? "object" : "person";
-      const label = kind === "person" || (kind === "object" && actor.talk) ? actor.name : undefined;
+      // Los ángeles no llevan nombre encima (se presentan en el diálogo), ni los objetos ni los animales
+      // de decoración.
+      const kind = actor.floating ? "angel" : actor.kind === "object" ? "object" : actor.kind === "animal" ? "animal" : "person";
+      const label = kind === "person" || ((kind === "object" || kind === "animal") && actor.talk) ? actor.name : undefined;
       const view = this.makeFigure(actor.color, kind, label);
       const person: Person = { actor, map: actor.map ?? MAIN_MAP, tile: [...actor.at], view, hidden: !!actor.hidden };
       this.place(view, actor.at, actor.floating);
       if (actor.floating && !person.hidden) this.startBob(person);
       this.people.set(actor.id, person);
+      if (!actor.floating && (actor.wander || actor.routine?.length || actor.flee))
+        this.strolls.set(person, { home: [...actor.at], stop: 0, waitUntil: 0, moving: false, stuckSince: 0, chatting: false, chaseMs: 0, fleeUntil: 0, tired: false });
     }
 
     this.playerTile = [...this.chapter.player.at];
@@ -302,6 +352,7 @@ export class ChapterScene extends Phaser.Scene {
 
     const herd = this.chapter.herd;
     if (herd) this.time.addEvent({ delay: herd.paceMs ?? HERD_DEFAULTS.paceMs, loop: true, callback: this.sheepTick, callbackScope: this });
+    if (this.strolls.size) this.time.addEvent({ delay: AMBIENT_TICK_MS, loop: true, callback: this.ambientTick, callbackScope: this });
 
     // Atajo de desarrollo: empezar en un paso dando por hechos los anteriores.
     let start = 0;
@@ -411,8 +462,9 @@ export class ChapterScene extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.2, 0.2);
   }
 
-  /** Cambia de mapa con un fundido a oscuro. */
+  /** Cambia de mapa con un fundido a oscuro (si la pantalla ya está a oscuras por `fade`, sin fundido). */
   private async travel(id: string, at: Tile) {
+    if (this.faded) return this.switchMap(id, at);
     const cam = this.cameras.main;
     cam.fadeOut(220, 11, 16, 32);
     await this.wait(220);
@@ -438,8 +490,7 @@ export class ChapterScene extends Phaser.Scene {
     this.keys = kb.addKeys({ up: K.UP, down: K.DOWN, left: K.LEFT, right: K.RIGHT, w: K.W, a: K.A, s: K.S, d: K.D }) as typeof this.keys;
     const interact = () => {
       if (this.busy || this.moving || this.justFreed()) return;
-      const front: Tile = [this.playerTile[0] + this.facing[0], this.playerTile[1] + this.facing[1]];
-      const target = this.personAt(front) ?? this.adjacentPeople()[0];
+      const target = this.keyboardTarget();
       if (target) void this.talkTo(target);
     };
     // Una pulsación muy corta puede soltarse antes del siguiente cuadro y `isDown` no la vería.
@@ -460,11 +511,14 @@ export class ChapterScene extends Phaser.Scene {
       // El toque que cerró un diálogo o una ventana no cuenta como toque en el mapa.
       if (this.busy || this.justFreed()) return;
       const tile = this.pointerTile(p);
-      const person = this.personAt(tile, true);
+      // Si hay más de uno en la casilla (un ángel encima de alguien), se toca al que tiene algo que decir.
+      const here = this.peopleAt(tile);
+      const person = this.bestToTalk(here) ?? here[0];
       this.hold = person ? null : { pointer: p, since: this.time.now };
       if (person) {
         const goals = DIRS.map(([dx, dy]): Tile => [person.tile[0] + dx, person.tile[1] + dy]).filter((t) => this.walkable(t));
-        if (goals.some((g) => same(g, this.playerTile))) this.clearPath();
+        // Al lado, o encima si flota (no tapa el paso): se le habla sin moverse.
+        if (same(person.tile, this.playerTile) || goals.some((g) => same(g, this.playerTile))) this.clearPath();
         else {
           const route = this.findPath(goals);
           if (!route) return;
@@ -490,7 +544,9 @@ export class ChapterScene extends Phaser.Scene {
   update() {
     this.views.get(this.mapId)?.update(this.time.now);
     this.updateSheepArrows();
+    this.updateGoalArrows();
     this.placeAlerts();
+    this.placeBubbles();
     if (!this.hintShown && this.step?.hint && !this.done && this.time.now - this.stepStartedAt >= HINT_AFTER_MS) {
       this.hintShown = true;
       this.bus.emit("hint", { text: this.step.hint, show: true });
@@ -524,7 +580,7 @@ export class ChapterScene extends Phaser.Scene {
     const target = this.pendingTalk;
     if (target) {
       this.pendingTalk = null;
-      if (manhattan(target.tile, this.playerTile) === 1) void this.talkTo(target);
+      if (manhattan(target.tile, this.playerTile) <= 1) void this.talkTo(target);
     }
   }
 
@@ -571,6 +627,7 @@ export class ChapterScene extends Phaser.Scene {
     this.drawFacing();
     const to: Tile = [this.playerTile[0] + dir[0], this.playerTile[1] + dir[1]];
     if (!this.walkable(to) || this.sheepAt(to)) return false;
+    this.lastStepAt = this.time.now;
     this.followPlayer(this.playerTile);
     this.playerTile = to;
     this.moving = true;
@@ -630,6 +687,11 @@ export class ChapterScene extends Phaser.Scene {
     this.stepIndex = i;
     const step = this.step;
     if (!step) {
+      // Si el guion terminó a oscuras, se vuelve a ver antes del cierre.
+      if (this.faded) {
+        this.faded = false;
+        this.cameras.main.fadeIn(300, 11, 16, 32);
+      }
       this.done = true;
       this.refreshAlerts();
       this.bus.emit("hint", { text: null, show: false });
@@ -794,6 +856,14 @@ export class ChapterScene extends Phaser.Scene {
         return;
       case "travel":
         return this.travel(a.map, a.at);
+      case "fade": {
+        // A oscuras queda así hasta un `fade` "in": entre medio se puede contar algo o cambiar de lugar.
+        const ms = a.ms ?? 800;
+        this.faded = a.mode === "out";
+        if (this.faded) cam.fadeOut(ms, 11, 16, 32);
+        else cam.fadeIn(ms, 11, 16, 32);
+        return this.wait(ms);
+      }
       case "move":
         return this.moveActor(a.actor, a.to, a.ms ?? MOVE_MS);
       case "join":
@@ -899,6 +969,7 @@ export class ChapterScene extends Phaser.Scene {
         if (a.actor === "player") this.teleportPlayer(a.to);
         else
           for (const p of this.peopleIn(a.actor)) {
+            this.haltStroll(p);
             p.tile = [...a.to];
             this.place(p.view, p.tile, p.actor.floating);
             if (p.actor.floating && !p.hidden) this.startBob(p);
@@ -1030,28 +1101,61 @@ export class ChapterScene extends Phaser.Scene {
   private updateSheepArrows() {
     if (!this.sheepArrows.length) return;
     const show = this.step?.goal.type === "herd" && !this.busy && this.mapId === MAIN_MAP;
+    this.sheep.forEach((s, i) => this.pointEdgeArrow(this.sheepArrows[i], show && !s.penned ? s.view : null));
+  }
+
+  /**
+   * Flechas amarillas en el borde de la pantalla hacia lo que hace avanzar el paso y no se ve: quien
+   * tiene el «!» y la zona de una meta `reach`. Si está en otro mapa, apuntan a la salida que lleva allá.
+   * No se ven durante los diálogos y las escenas.
+   */
+  private updateGoalArrows() {
+    const points = this.busy || this.done ? [] : this.pointsOfInterest();
+    while (this.goalArrows.length < points.length)
+      this.goalArrows.push(this.add.triangle(0, 0, 0, -6, 11, 0, 0, 6, 0xffd84a).setStrokeStyle(2, 0x2a1d07).setDepth(DEPTH.arrow).setVisible(false));
+    this.goalArrows.forEach((arrow, i) => this.pointEdgeArrow(arrow, points[i] ?? null));
+  }
+
+  /** Adónde apuntan las flechas de `updateGoalArrows`, en píxeles del mundo (sin repetir casillas). */
+  private pointsOfInterest() {
+    const tiles: Tile[] = [];
+    const add = (t: Tile) => tiles.some((x) => same(x, t)) || tiles.push(t);
+    const toward = (map: string, tile: Tile) => {
+      if (map === this.mapId) return add(tile);
+      const exit = mapOf(this.chapter, this.mapId)?.exits?.find((e) => e.to === map);
+      if (exit) add(exit.at);
+    };
+    for (const p of this.talkTargets()) toward(p.map, p.tile);
+    const goal = this.step?.goal;
+    if (goal?.type === "reach") toward(goal.map ?? MAIN_MAP, [goal.zone.x + Math.floor(goal.zone.w / 2), goal.zone.y + Math.floor(goal.zone.h / 2)]);
+    // A quien se mueve se lo sigue por su figura, no por su casilla.
+    return tiles.map((t) => {
+      const person = [...this.people.values()].find((p) => this.isHere(p) && same(p.tile, t));
+      return person ? { x: person.view.x, y: person.view.y } : center(t);
+    });
+  }
+
+  /**
+   * Pone una flecha en el borde de la pantalla apuntando a un punto del mundo, o la oculta si el punto
+   * se ve (o es null). Arriba deja lugar a la barra y al objetivo.
+   */
+  private pointEdgeArrow(arrow: Phaser.GameObjects.Triangle, point: { x: number; y: number } | null) {
     const cam = this.cameras.main;
     const view = cam.worldView;
-    // Márgenes en píxeles de pantalla, pasados al mundo: arriba se deja lugar a la barra y al objetivo.
+    // Márgenes en píxeles de pantalla, pasados al mundo.
     const top = (Math.max(this.topInset, 60) + 12) / cam.zoom;
     const side = 18 / cam.zoom;
-    this.sheep.forEach((s, i) => {
-      const arrow = this.sheepArrows[i];
-      const { x, y } = s.view;
-      const visible = x >= view.x && x <= view.right && y >= view.y + top * 0.6 && y <= view.bottom;
-      if (!show || s.penned || visible) {
-        arrow.setVisible(false);
-        return;
-      }
-      const ax = Phaser.Math.Clamp(x, view.x + side, view.right - side);
-      const ay = Phaser.Math.Clamp(y, view.y + top, view.bottom - side);
-      arrow
-        .setVisible(true)
-        .setPosition(ax, ay)
-        .setRotation(Math.atan2(y - ay, x - ax))
-        .setScale(1 / cam.zoom)
-        .setAlpha(0.75 + 0.25 * Math.sin(this.time.now / 200));
-    });
+    if (!point) return void arrow.setVisible(false);
+    const { x, y } = point;
+    if (x >= view.x && x <= view.right && y >= view.y + top * 0.6 && y <= view.bottom) return void arrow.setVisible(false);
+    const ax = Phaser.Math.Clamp(x, view.x + side, view.right - side);
+    const ay = Phaser.Math.Clamp(y, view.y + top, view.bottom - side);
+    arrow
+      .setVisible(true)
+      .setPosition(ax, ay)
+      .setRotation(Math.atan2(y - ay, x - ax))
+      .setScale(1 / cam.zoom)
+      .setAlpha(this.reduceMotion ? 1 : 0.75 + 0.25 * Math.sin(this.time.now / 200));
   }
 
   private moveSheep(s: Sheep, to: Tile) {
@@ -1129,6 +1233,225 @@ export class ChapterScene extends Phaser.Scene {
     this.closeGate();
   }
 
+  // ───────── Personajes que pasean, siguen una rutina o huyen ─────────
+
+  // Cada AMBIENT_TICK_MS, y apenas termina cada paso, cada uno de `strolls` decide si da otro:
+  // - Quien huye (`flee`, mientras su `when` se cumple y no se cansó) se aleja si el jugador está a
+  //   `radius` casillas o menos, cada vez más lento. Mientras lo persiguen se cansa; al llegar a `tireMs`
+  //   se queda quieto, jadeando, y se lo atrapa hablándole.
+  // - Los demás (y quien huye, con el jugador lejos) pasean o siguen su rutina, salvo que haya una
+  //   escena, tengan el «!», el jugador vaya a hablarles o esté quieto a su lado.
+  // - Nadie pisa una salida entre mapas ni la casilla adonde el jugador va a dar su próximo paso. Solo se
+  //   mueven los que están en el mapa del jugador; los demás esperan donde quedaron.
+  private ambientTick() {
+    const targets = this.talkTargets();
+    for (const [p, s] of this.strolls) {
+      // Quien huye se cansa mientras lo persiguen (el jugador cerca), también mientras corre; no
+      // mientras el jugador hace otra cosa ni durante los diálogos.
+      if (!this.busy && this.isHere(p) && this.runsAway(p)) {
+        const radius = p.actor.flee!.radius ?? FLEE_DEFAULTS.radius;
+        if (manhattan(p.tile, this.playerTile) <= radius + 3) s.chaseMs += AMBIENT_TICK_MS;
+      }
+      this.ambient(p, s, targets);
+    }
+  }
+
+  /** Un turno de quien pasea, sigue su rutina o huye. */
+  private ambient(p: Person, s: Stroll, targets: Person[]) {
+    if (s.moving || s.tired || !this.isHere(p) || this.party.includes(p)) return;
+    const now = this.time.now;
+    if (this.runsAway(p)) {
+      if (this.busy) return;
+      const flee = p.actor.flee!;
+      const radius = flee.radius ?? FLEE_DEFAULTS.radius;
+      const dist = manhattan(p.tile, this.playerTile);
+      const tireMs = flee.tireMs ?? FLEE_DEFAULTS.tireMs;
+      if (s.chaseMs >= tireMs) return this.tire(p, s);
+      if (dist <= radius) {
+        if (now < s.fleeUntil) return;
+        // Paso y pausa: rápido al principio; se pone más lento que el jugador hacia los dos tercios.
+        const f = tireMs > 0 ? s.chaseMs / tireMs : 1;
+        const total = FLEE_MS.fresh + (FLEE_MS.tired - FLEE_MS.fresh) * f ** 3;
+        const to = this.runAwayChoice(p, total / STEP_MS);
+        if (!to) return;
+        s.home = [...to];
+        s.fleeUntil = s.waitUntil = now + total;
+        this.strollStep(p, s, to, total * 0.75);
+        return;
+      }
+    }
+    // Espera si tiene el «!», si el jugador va a hablarle o si el jugador está quieto a su lado.
+    const idleNear = manhattan(p.tile, this.playerTile) <= 1 && !this.path.length && now - this.lastStepAt > IDLE_NEAR_MS;
+    if (this.busy || this.pendingTalk === p || idleNear || (targets.includes(p) && !this.runsAway(p))) return;
+    if (now < s.waitUntil) return;
+    const pace = p.actor.pace ?? (p.actor.kind === "animal" ? STROLL_MS.animal : STROLL_MS.person);
+    const routine = p.actor.routine;
+    if (routine?.length) {
+      const stop = routine[s.stop % routine.length];
+      if (same(p.tile, stop.at)) {
+        // Llegó: se queda un rato (con algo de azar) y después va a la próxima parada.
+        s.waitUntil = now + (stop.wait ?? ROUTINE_WAIT_MS) * Phaser.Math.FloatBetween(0.8, 1.25);
+        s.chatting = !!stop.chat;
+        s.stop = (s.stop + 1) % routine.length;
+        s.stuckSince = 0;
+        return;
+      }
+      s.chatting = false;
+      const next = this.routeFor(p, stop.at, (t) => this.strollFree(p, t))?.[0];
+      if (next) {
+        s.stuckSince = 0;
+        this.strollStep(p, s, next, pace);
+        return;
+      }
+      // Le tapan el paso: espera un poco y, si sigue así, pasa a la próxima parada.
+      if (!s.stuckSince) s.stuckSince = now;
+      else if (now - s.stuckSince > ROUTINE_STUCK_MS) {
+        s.stop = (s.stop + 1) % routine.length;
+        s.stuckSince = 0;
+      }
+      s.waitUntil = now + 500;
+      return;
+    }
+    const radius = p.actor.wander ?? 0;
+    if (radius < 1) return;
+    const options = DIRS.map(([dx, dy]): Tile => [p.tile[0] + dx, p.tile[1] + dy]).filter((t) => this.strollFree(p, t) && manhattan(t, s.home) <= radius);
+    // Entre paso y paso, una pausa al azar: así no se ve como un reloj.
+    s.waitUntil = now + pace + Phaser.Math.Between(600, 2800);
+    if (options.length) this.strollStep(p, s, Phaser.Utils.Array.GetRandom(options), pace);
+  }
+
+  /** Casilla que puede pisar quien pasea o huye: libre, sin salidas y sin la del próximo paso del jugador. */
+  private strollFree(p: Person, t: Tile) {
+    return (
+      !SOLID.has(this.tileAt(t)) &&
+      !same(t, this.playerTile) &&
+      !(this.path[0] && same(t, this.path[0])) &&
+      !this.sheepAt(t) &&
+      (this.personAt(t) ?? p) === p &&
+      !this.exitAt(t)
+    );
+  }
+
+  /**
+   * Un paso de quien pasea o huye. Al terminarlo sigue justo cuando acaba su pausa, sin esperar al
+   * próximo turno: así camina de corrido y quien huye mantiene su ritmo.
+   */
+  private strollStep(p: Person, s: Stroll, to: Tile, ms: number) {
+    const from = p.tile;
+    p.tile = [...to];
+    s.moving = true;
+    // Los animales miran hacia donde caminan.
+    const head = p.view.getByName("head") as Phaser.GameObjects.Arc | null;
+    if (head && to[0] !== from[0]) head.x = to[0] < from[0] ? -4 : 4;
+    const c = center(to);
+    this.tweens.add({
+      targets: p.view,
+      x: c.x,
+      y: c.y,
+      duration: ms,
+      onUpdate: () => p.view.setDepth(footDepth(p.view.y)),
+      onComplete: () => {
+        s.moving = false;
+        this.updateLabels();
+        const rest = s.waitUntil - this.time.now;
+        if (rest > 0 && rest < AMBIENT_TICK_MS) this.time.delayedCall(rest, () => this.ambient(p, s, this.talkTargets()));
+        else this.ambient(p, s, this.talkTargets());
+      },
+    });
+  }
+
+  /** Si ahora huye del jugador: tiene `flee`, su `when` se cumple y todavía no se cansó. */
+  private runsAway(p: Person) {
+    const flee = p.actor.flee;
+    return !!flee && !this.strolls.get(p)?.tired && matches(flee.when, this.step?.id, this.flags);
+  }
+
+  /**
+   * Adónde huye. No basta con alejarse: así termina en un rincón sin salida. Elige el paso desde el que
+   * tiene más «terreno propio»: casillas a las que llega antes que el jugador, contando lo que tarda
+   * cada uno por paso (`ratio`: su paso respecto del del jugador; menos de 1, es más rápido). Un rincón
+   * deja poco terreno propio y un lugar abierto, mucho. Si está acorralado no se mueve: ahí se lo
+   * puede atrapar aunque no se haya cansado.
+   */
+  private runAwayChoice(p: Person, ratio: number): Tile | undefined {
+    const w = this.grid[0]?.length ?? 0;
+    const key = (t: Tile) => t[1] * w + t[0];
+    const open = (t: Tile) => !SOLID.has(this.tileAt(t)) && !this.exitAt(t) && !this.sheepAt(t) && (this.personAt(t) ?? p) === p;
+    /** Pasos caminando desde una casilla a cada otra (sin contar `skip`). */
+    const walk = (from: Tile, skip?: Tile) => {
+      const dist = new Map<number, number>([[key(from), 0]]);
+      const queue: Tile[] = [from];
+      for (let i = 0; i < queue.length; i++) {
+        const cur = queue[i];
+        for (const [dx, dy] of DIRS) {
+          const n: Tile = [cur[0] + dx, cur[1] + dy];
+          if (dist.has(key(n)) || !open(n) || (skip && same(n, skip))) continue;
+          dist.set(key(n), dist.get(key(cur))! + 1);
+          queue.push(n);
+        }
+      }
+      return dist;
+    };
+    const player = walk(this.playerTile);
+    const theirs = (t: Tile) => player.get(key(t)) ?? Infinity;
+    /** Cuántas casillas alcanza antes que el jugador si da este paso (sin volver por donde estaba). */
+    const territory = (t: Tile) => {
+      let n = 0;
+      for (const [k, steps] of walk(t, p.tile)) {
+        const tile: Tile = [k % w, Math.floor(k / w)];
+        if ((steps + 1) * ratio < theirs(tile)) n++;
+      }
+      return n;
+    };
+    const options = DIRS.map(([dx, dy]): Tile => [p.tile[0] + dx, p.tile[1] + dy]).filter((t) => this.strollFree(p, t) && theirs(t) >= theirs(p.tile));
+    if (!options.length) return undefined;
+    const score = (t: Tile) => territory(t) * 10 + theirs(t);
+    const best = Math.max(...options.map(score));
+    return Phaser.Utils.Array.GetRandom(options.filter((t) => score(t) === best));
+  }
+
+  /** Quien huía se cansa: se queda quieto, jadeando, hasta que lo atrapen. */
+  private tire(p: Person, s: Stroll) {
+    this.haltStroll(p);
+    s.tired = true;
+    if (!this.reduceMotion) this.tweens.add({ targets: p.view, scaleY: 0.88, duration: 260, yoyo: true, repeat: -1, ease: "Sine.inOut" });
+  }
+
+  /** Corta el paso que estaba dando quien pasea (una escena lo mueve): queda en su casilla. */
+  private haltStroll(p: Person) {
+    const s = this.strolls.get(p);
+    if (!s?.moving) return;
+    this.tweens.killTweensOf(p.view);
+    s.moving = false;
+    this.place(p.view, p.tile, p.actor.floating);
+  }
+
+  /** El «…» de quienes conversan: quietos en una parada con `chat` y con alguien al lado. */
+  private placeBubbles() {
+    for (const [p, s] of this.strolls) {
+      const partner =
+        s.chatting &&
+        !s.moving &&
+        this.isHere(p) &&
+        [...this.people.values()].some((o) => o !== p && this.isHere(o) && !o.actor.floating && (o.actor.kind ?? "person") === "person" && manhattan(o.tile, p.tile) === 1);
+      if (!partner) {
+        s.bubble?.setVisible(false);
+        continue;
+      }
+      s.bubble ??= this.add
+        .text(0, 0, "…", { fontFamily: "monospace", fontSize: "8px", fontStyle: "bold", color: "#ffffff", stroke: "#00000099", strokeThickness: 2 })
+        .setOrigin(0.5, 1)
+        .setResolution(4)
+        .setDepth(DEPTH.mark);
+      const named = !!(p.view.getByName("label") as Phaser.GameObjects.Text | null)?.visible;
+      const alpha = this.reduceMotion ? 1 : 0.6 + 0.4 * Math.abs(Math.sin(this.time.now / 400));
+      s.bubble
+        .setPosition(p.view.x + 6, p.view.y + (named ? -20 : -11))
+        .setVisible(!this.alerts.has(p))
+        .setAlpha(alpha);
+    }
+  }
+
   // ───────── «!» sobre quien hace avanzar ─────────
 
   /**
@@ -1187,7 +1510,8 @@ export class ChapterScene extends Phaser.Scene {
     for (const [p, alert] of this.alerts) {
       const label = p.view.getByName("label") as Phaser.GameObjects.Text | null;
       const named = !!label?.visible;
-      const dy = p.actor.floating ? -14 : p.actor.kind === "object" ? (named ? -13 : -5) : named ? -22 : -12;
+      const small = p.actor.kind === "object" || p.actor.kind === "animal";
+      const dy = p.actor.floating ? -14 : small ? (named ? -13 : -5) : named ? -22 : -12;
       alert.setPosition(p.view.x, p.view.y + dy).setVisible(p.view.visible).setAlpha(p.view.alpha);
     }
   }
@@ -1205,7 +1529,8 @@ export class ChapterScene extends Phaser.Scene {
       state: () => ({
         step: this.step?.id ?? null,
         goal: this.step?.goal.type ?? null,
-        talkTo: this.talkTarget()?.actor.id ?? null,
+        // A quien huye no se lo alcanza tocándolo: las pruebas lo atrapan con completeStep().
+        talkTo: ((t) => (t && !this.runsAway(t) ? t.actor.id : null))(this.talkTarget()),
         flags: [...this.flags],
         map: this.mapId,
         busy: this.busy || this.moving || this.justFreed(),
@@ -1220,6 +1545,9 @@ export class ChapterScene extends Phaser.Scene {
           const person = this.talkTarget();
           if (person) {
             if (person.map !== this.mapId) this.goNextTo(person);
+            // Si huye, se cansa de una vez (como si se lo hubiera perseguido hasta alcanzarlo).
+            const stroll = this.strolls.get(person);
+            if (stroll && this.runsAway(person)) this.tire(person, stroll);
             void this.talkTo(person);
             return true;
           }
@@ -1303,11 +1631,17 @@ export class ChapterScene extends Phaser.Scene {
     return this.grid[y]?.[x] ?? "#";
   }
 
-  private personAt(t: Tile, includeFloating = false) {
+  /** Quien tapa o podría tapar esta casilla: los que flotan no cuentan. */
+  private personAt(t: Tile) {
     for (const p of this.people.values()) {
-      if (this.isHere(p) && same(p.tile, t) && (includeFloating || !p.actor.floating)) return p;
+      if (this.isHere(p) && same(p.tile, t) && !p.actor.floating) return p;
     }
     return undefined;
+  }
+
+  /** Todos los que están en esta casilla, también los que flotan. */
+  private peopleAt(t: Tile) {
+    return [...this.people.values()].filter((p) => this.isHere(p) && same(p.tile, t));
   }
 
   private peopleIn(ids: string | string[]) {
@@ -1318,8 +1652,25 @@ export class ChapterScene extends Phaser.Scene {
     });
   }
 
-  private adjacentPeople() {
-    return [...this.people.values()].filter((p) => this.isHere(p) && manhattan(p.tile, this.playerTile) === 1);
+  /**
+   * A quién hablarle con el teclado: a alguien en la casilla del jugador (los que flotan no tapan el
+   * paso, así que el jugador puede quedar encima), enfrente o al lado, en ese orden.
+   */
+  private keyboardTarget() {
+    const front: Tile = [this.playerTile[0] + this.facing[0], this.playerTile[1] + this.facing[1]];
+    const rank = (p: Person) => (same(p.tile, this.playerTile) ? 0 : same(p.tile, front) ? 1 : 2);
+    const near = [...this.people.values()].filter((p) => this.isHere(p) && manhattan(p.tile, this.playerTile) <= 1);
+    return this.bestToTalk(near.sort((a, b) => rank(a) - rank(b)));
+  }
+
+  /**
+   * De una lista en orden de preferencia, a quién hablarle: primero a quien hace avanzar el paso
+   * (el del «!»), si no al primero que tenga algo que decir ahora.
+   */
+  private bestToTalk(people: Person[]) {
+    const talkers = people.filter((p) => currentTalk(p.actor, this.step?.id, this.flags));
+    const targets = this.talkTargets();
+    return talkers.find((p) => targets.includes(p)) ?? talkers[0];
   }
 
   private sheepAt(t: Tile) {
@@ -1389,6 +1740,7 @@ export class ChapterScene extends Phaser.Scene {
     }
     for (const p of this.peopleIn(id)) {
       this.setInParty(p, false);
+      this.haltStroll(p);
       // Si no está en el mapa del jugador, o flota, o no hay camino, llega de una.
       const route = p.map === this.mapId && !p.actor.floating ? this.routeFor(p, to) : null;
       if (!route) {
@@ -1409,11 +1761,17 @@ export class ChapterScene extends Phaser.Scene {
     this.updateLabels();
   }
 
-  /** Camino de un personaje hasta una casilla, sin pasar por muros, otras personas, ovejas ni el jugador. */
-  private routeFor(p: Person, to: Tile): Tile[] | null {
+  /**
+   * Camino de un personaje hasta una casilla, sin pasar por muros, otras personas, ovejas ni el jugador
+   * (o por las casillas que diga `free`).
+   */
+  private routeFor(
+    p: Person,
+    to: Tile,
+    free = (t: Tile) => !SOLID.has(this.tileAt(t)) && !same(t, this.playerTile) && !this.sheepAt(t) && (this.personAt(t) ?? p) === p,
+  ): Tile[] | null {
     const w = this.grid[0].length;
     const key = (t: Tile) => t[1] * w + t[0];
-    const free = (t: Tile) => !SOLID.has(this.tileAt(t)) && !same(t, this.playerTile) && !this.sheepAt(t) && (this.personAt(t) ?? p) === p;
     const prev = new Map<number, Tile | null>([[key(p.tile), null]]);
     const queue: Tile[] = [p.tile];
     while (queue.length) {
@@ -1467,11 +1825,20 @@ export class ChapterScene extends Phaser.Scene {
 
   // ───────── Figuras provisionales (cuadros de colores) ─────────
 
-  private makeFigure(color: number, kind: "person" | "player" | "angel" | "sheep" | "object", name?: string): Figure {
+  private makeFigure(color: number, kind: "person" | "player" | "angel" | "sheep" | "object" | "animal", name?: string): Figure {
     const parts: Phaser.GameObjects.GameObject[] = [this.add.ellipse(0, 6, 12, 4, 0x000000, 0.25)];
     if (kind === "object") {
       // Una caja con borde, para que se distinga de las personas.
       parts.push(this.add.rectangle(0, 2, 10, 9, color).setStrokeStyle(1, 0x2a1d07), this.add.rectangle(0, -1, 10, 2, 0xffffff, 0.25));
+    } else if (kind === "animal") {
+      // Más chico que una persona: patas, cuerpo y cabeza. Mira hacia donde camina (ver strollStep).
+      const dark = Phaser.Display.Color.IntegerToColor(color).darken(25).color;
+      parts.push(
+        this.add.rectangle(-2, 6, 1.5, 3, 0x3a3530),
+        this.add.rectangle(2, 6, 1.5, 3, 0x3a3530),
+        this.add.ellipse(0, 2, 10, 7, color),
+        this.add.circle(4, -2, 2.6, dark).setName("head"),
+      );
     } else if (kind === "sheep") {
       parts.push(this.add.ellipse(0, 1, 13, 9, color), this.add.circle(5, -1, 3, 0x3a3530), this.add.rectangle(-3, 6, 2, 3, 0x3a3530), this.add.rectangle(3, 6, 2, 3, 0x3a3530));
     } else if (kind === "angel") {
@@ -1488,7 +1855,7 @@ export class ChapterScene extends Phaser.Scene {
     }
     if (name) {
       const label = this.add
-        .text(0, kind === "object" ? -6 : -15, name, { fontFamily: "monospace", fontSize: "6px", color: "#ffffff", stroke: "#00000099", strokeThickness: 2 })
+        .text(0, kind === "object" || kind === "animal" ? -6 : -15, name, { fontFamily: "monospace", fontSize: "6px", color: "#ffffff", stroke: "#00000099", strokeThickness: 2 })
         .setOrigin(0.5, 1)
         .setResolution(4)
         .setName("label");
