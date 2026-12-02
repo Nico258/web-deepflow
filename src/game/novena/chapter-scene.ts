@@ -439,7 +439,7 @@ export class ChapterScene extends Phaser.Scene {
     const interact = () => {
       if (this.busy || this.moving || this.justFreed()) return;
       const front: Tile = [this.playerTile[0] + this.facing[0], this.playerTile[1] + this.facing[1]];
-      const target = this.personAt(front) ?? this.adjacentPeople()[0];
+      const target = this.floatingHere() ?? this.personAt(front) ?? this.adjacentPeople()[0];
       if (target) void this.talkTo(target);
     };
     // Una pulsación muy corta puede soltarse antes del siguiente cuadro y `isDown` no la vería.
@@ -464,7 +464,8 @@ export class ChapterScene extends Phaser.Scene {
       this.hold = person ? null : { pointer: p, since: this.time.now };
       if (person) {
         const goals = DIRS.map(([dx, dy]): Tile => [person.tile[0] + dx, person.tile[1] + dy]).filter((t) => this.walkable(t));
-        if (goals.some((g) => same(g, this.playerTile))) this.clearPath();
+        // Al lado, o encima si flota (no tapa el paso): se le habla sin moverse.
+        if (same(person.tile, this.playerTile) || goals.some((g) => same(g, this.playerTile))) this.clearPath();
         else {
           const route = this.findPath(goals);
           if (!route) return;
@@ -524,7 +525,7 @@ export class ChapterScene extends Phaser.Scene {
     const target = this.pendingTalk;
     if (target) {
       this.pendingTalk = null;
-      if (manhattan(target.tile, this.playerTile) === 1) void this.talkTo(target);
+      if (manhattan(target.tile, this.playerTile) <= 1) void this.talkTo(target);
     }
   }
 
@@ -1320,6 +1321,16 @@ export class ChapterScene extends Phaser.Scene {
 
   private adjacentPeople() {
     return [...this.people.values()].filter((p) => this.isHere(p) && manhattan(p.tile, this.playerTile) === 1);
+  }
+
+  /**
+   * Alguien que flota en la misma casilla del jugador y tiene algo que decir ahora. Los que flotan no
+   * tapan el paso, así que el jugador puede quedar encima; si no dicen nada, se busca alrededor.
+   */
+  private floatingHere() {
+    return [...this.people.values()].find(
+      (p) => this.isHere(p) && p.actor.floating && same(p.tile, this.playerTile) && currentTalk(p.actor, this.step?.id, this.flags),
+    );
   }
 
   private sheepAt(t: Tile) {
