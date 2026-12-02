@@ -68,7 +68,7 @@ const chapter: Chapter = {
     {
       id: "gabriel",
       name: "Gabriel",
-      at: [18, 6],
+      at: [13, 6],
       color: 0xfffbe8,
       hidden: true,
       floating: true,
@@ -89,7 +89,7 @@ const chapter: Chapter = {
     {
       id: "vecinos",
       objective: "Saluda y ayuda a tus vecinos ({n}/{total})",
-      hint: "Hana está al norte del pozo, Noa al sur y Miriam hacia el este.",
+      hint: "Hana y Noa están entre la casa y el pozo: Hana arriba del camino y Noa abajo. Miriam está al este del pozo.",
       goal: { type: "flags", all: ["saludo-hana", "ayuda-noa", "agua-miriam"] },
     },
     {
@@ -100,11 +100,11 @@ const chapter: Chapter = {
       onDone: [
         { type: "say", dialog: "regreso" },
         { type: "lighting", mode: "glory" },
-        { type: "pan", to: [18, 6], ms: 700 },
+        // Gabriel aparece cerca del umbral, así la cámara ve la aparición y el camino hasta la puerta.
+        { type: "pan", to: [11, 5], ms: 700 },
         { type: "flash" },
         { type: "show", actor: "gabriel" },
-        { type: "move", actor: "gabriel", to: [8, 5], ms: 160 },
-        { type: "pan", to: [8, 5], ms: 700 },
+        { type: "move", actor: "gabriel", to: [8, 5], ms: 220 },
         { type: "follow" },
       ],
     },
@@ -169,13 +169,8 @@ const chapter: Chapter = {
       { who: "gabriel", text: "Concebirás y darás a luz un hijo, y le pondrás por nombre Jesús." },
       { who: "gabriel", text: "Él será muy grande y lo llamarán Hijo del Altísimo." },
       { who: "gabriel", text: "El Señor Dios le dará el trono de su antepasado David." },
-      {
-        who: "gabriel",
-        text: "Y reinará sobre Israel para siempre; ¡su reino no tendrá fin!",
-        choices: [{ text: "¿Pero cómo podrá suceder esto? Soy virgen.", next: "respuesta" }],
-      },
-    ],
-    respuesta: [
+      { who: "gabriel", text: "Y reinará sobre Israel para siempre; ¡su reino no tendrá fin!" },
+      { who: "player", text: "¿Pero cómo podrá suceder esto? Soy virgen." },
       { who: "gabriel", text: "El Espíritu Santo vendrá sobre ti, y el poder del Altísimo te cubrirá con su sombra." },
       { who: "gabriel", text: "Por lo tanto, el bebé que nacerá será santo y será llamado Hijo de Dios." },
       { who: "gabriel", text: "Además, tu parienta Elisabet, ¡quedó embarazada en su vejez!" },
