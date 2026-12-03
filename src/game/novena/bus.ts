@@ -24,6 +24,8 @@ type Events = {
   dialogDone: number | null;
   /** Objetivo visible arriba; null lo oculta. */
   objective: string | null;
+  /** Empezó un paso del guion (su id). Lo usan las métricas para saber dónde se deja un capítulo. */
+  step: string;
   /** El capítulo terminó. */
   complete: void;
   /** React pide pausar (true) o seguir (false) mientras muestra una ventana encima del juego. */

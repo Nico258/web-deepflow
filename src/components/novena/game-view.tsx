@@ -9,6 +9,7 @@ import { prefersReducedMotion } from "@/game/novena/motion";
 import { loadChapter, loadChapterArt, loadEngine } from "@/game/novena/preload";
 import type { Chapter, ChapterInfo } from "@/game/novena/types";
 import { chapterLabel } from "@/data/novena/chapters";
+import { contextoNovena, medir } from "@/lib/metricas";
 
 type Props = {
   info: ChapterInfo;
@@ -70,14 +71,41 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
   useEffect(() => {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
+  /** Lo pone «Empezar de nuevo», para que las métricas distingan reiniciar de volver al mapa. */
+  const restarting = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     let stop: (() => void) | undefined;
     let dialogs = 0;
     const shownAt = performance.now();
-    const fail = () => !cancelled && setLoadFailed(true);
+    // Para las métricas: si empezó la historia, si terminó y en qué paso va.
+    let started = false;
+    let done = false;
+    let step = "";
+    let failReported = false;
+    const leave = (como: "mapa" | "cerro" | "reinicio") => {
+      if (started && !done) medir("novena_salida", { cap: info.slug, paso: step, como });
+      started = false;
+    };
+    const onPageHide = () => leave("cerro");
+    window.addEventListener("pagehide", onPageHide);
+    const fail = () => {
+      if (cancelled) return;
+      setLoadFailed(true);
+      if (!failReported) medir("novena_error_carga", { cap: info.slug });
+      failReported = true;
+    };
     const offs = [
+      bus.on("start", () => {
+        started = true;
+        contextoNovena.cap = info.slug;
+        medir("novena_capitulo_iniciado", { cap: info.slug, reintento: round > 0 });
+      }),
+      bus.on("step", (id) => {
+        step = id;
+        contextoNovena.paso = id;
+      }),
       // Primero el motor y el guion (hasta la mitad de la barra) y después las imágenes de los mapas.
       bus.on("loadProgress", (p) => setProgress(0.5 + p * 0.45)),
       bus.on("loadError", fail),
@@ -98,6 +126,8 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
       bus.on("items", setItems),
       bus.on("hint", setHint),
       bus.on("complete", () => {
+        if (!done) medir("novena_capitulo_completado", { cap: info.slug });
+        done = true;
         setFinished(true);
         onCompleteRef.current(info.slug);
       }),
@@ -131,6 +161,11 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
     })();
     return () => {
       cancelled = true;
+      leave(restarting.current ? "reinicio" : "mapa");
+      restarting.current = false;
+      window.removeEventListener("pagehide", onPageHide);
+      delete contextoNovena.cap;
+      delete contextoNovena.paso;
       offs.forEach((off) => off());
       stop?.();
       // La escena anterior puede tener promesas esperando (un diálogo abierto al «Empezar de nuevo»):
@@ -369,6 +404,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
               className="nv-btn"
               onClick={() => {
                 setMenuOpen(false);
+                restarting.current = true;
                 setRound((r) => r + 1);
               }}
             >
