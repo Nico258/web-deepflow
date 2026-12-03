@@ -372,9 +372,8 @@ a.brand{text-decoration:none}
 .reto-dot-short{display:none}
 @container (max-width:470px){.reto-dot-long{display:none}.reto-dot-short{display:inline}}
 .reto-dot.is-done{background:#4f7668;border-color:#4f7668;color:#fff}
-.reto-dot.is-missed{background:#eceff1;border-color:#e1e5e8;color:#b0b9c0}
-.reto-dot.is-today{border:2px solid #2f78ad;color:#2f78ad;box-shadow:0 0 0 4px #2f78ad1f}
-.reto-dot.is-today.is-done{color:#fff}
+.reto-dot.is-next{border:2px solid #2f78ad;color:#2f78ad;box-shadow:0 0 0 4px #2f78ad1f}
+.reto-dot.is-next.is-done{color:#fff}
 .reto-dot.is-selected:after{content:"";position:absolute;left:50%;bottom:-12px;border:6px solid transparent;border-top-color:var(--navy);transform:translateX(-50%)}
 .reto-dot-badge{position:absolute;top:-9px;left:50%;padding:1px 6px;border-radius:99px;background:#c69a4a;color:#fff;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;transform:translateX(-50%)}
 
@@ -387,10 +386,6 @@ a.brand{text-decoration:none}
 .reto-saved{margin-top:16px}
 .reto-saved .reto-field-label{margin:0 0 6px}
 .reto-saved-text{text-wrap:pretty;margin:0;padding:12px 14px;border-radius:10px;background:#f6f8f9;color:var(--ink);font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
-dialog.reto-confirm{max-width:460px}
-.reto-confirm h2{margin:0 0 12px;color:var(--navy);font:600 22px var(--font-display)}
-.reto-confirm-text{max-height:40dvh;margin:0;padding:12px 14px;overflow:auto;border-left:3px solid var(--gold);border-radius:0 10px 10px 0;background:#fdf8ec;color:#334c61;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
-.reto-confirm-note{display:flex;gap:7px;align-items:center;margin:12px 0 18px;color:#9a7432;font-size:13px;font-weight:800}
 .reto-question{margin:0;color:var(--navy);font:600 clamp(21px,2.6vw,28px)/1.25 var(--font-display)}
 .reto-note{display:block;width:100%;min-height:96px;field-sizing:content;max-height:60dvh;padding:12px 14px;border:1px solid #d9d4c6;border-radius:10px;background:#fdfbf6;color:var(--ink);font:inherit;font-size:14px;line-height:1.6;resize:vertical;margin-top:14px}
 .reto-note.is-invalid{border-color:#c98a78;background:#fff8f5}
@@ -398,7 +393,6 @@ dialog.reto-confirm{max-width:460px}
 .reto-day-msg{display:flex;align-items:center;gap:7px;margin:16px 0 0;padding:11px 13px;border-radius:10px;background:#eef3f7;color:#3c5970;font-size:13px;font-weight:700}
 .reto-day-msg svg{flex:none}
 .reto-day-msg a{color:#2f78ad}
-.reto-day-msg.is-neutral{background:#f5f3ee;color:#6e7f8f;font-weight:600}
 .reto-day-msg.is-done{background:#eef5f0;color:#2f6b4f}
 .reto-day-action{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:16px}
 .reto-day-action .reto-day-msg{flex:1 1 260px;margin:0}
@@ -485,11 +479,6 @@ dialog.reto-avatar{max-width:520px}
 .reto-card .reto-card-phrase{margin:22px 0 0;max-width:560px;color:#334c61;font:400 italic 27px/1.4 var(--font-display)}
 .reto-card .reto-card-foot{margin:auto 0 0;color:#7a8b99;font-size:20px;font-weight:800;letter-spacing:.12em}
 
-.reto-dev,.reto-dev-toggle{position:fixed;left:12px;bottom:12px;z-index:50;font-size:12px}
-.reto-dev{display:grid;gap:5px;padding:10px 12px;border-radius:12px;background:#1d2731ee;color:#fff;box-shadow:0 6px 20px #0004}
-.reto-dev div{display:flex;gap:5px}
-.reto-dev button,.reto-dev-toggle{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 8px;border:0;border-radius:7px;background:#ffffff22;color:#fff;font-weight:800}
-.reto-dev-toggle{background:#1d2731ee}
 
 @media(max-width:899px){
   .reto-layout{grid-template-columns:1fr}

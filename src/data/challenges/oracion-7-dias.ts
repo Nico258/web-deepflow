@@ -20,8 +20,7 @@ export const challenge = {
   commitmentNote: "No necesito palabras perfectas, solamente un corazón dispuesto.",
   // Versículo para recordar: Dios escucha a quien le habla de verdad, no a quien usa palabras perfectas.
   verse: { text: "Cercano está Jehová a todos los que le invocan, a todos los que le invocan de veras.", ref: "Salmos 145:18" } satisfies Verse,
-  // Sábado 14 a viernes 20 de noviembre. Cada día solo se puede marcar en su fecha (hora de Bogotá).
-  startsOn: "2026-11-14",
+  // Sin fechas: es una guía de 7 días que cada persona hace a su ritmo y en el orden que quiera.
   totalDays: 7,
   // Lo mínimo que hay que escribir para marcar el día: una frase corta.
   minNoteLength: 15,

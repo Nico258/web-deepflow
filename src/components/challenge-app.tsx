@@ -1,43 +1,24 @@
 "use client";
 
 import { useId, useState } from "react";
-import { CaretLeft, CaretRight, Check, DownloadSimple, LockSimple, PencilSimple, ShareNetwork, TShirt } from "@phosphor-icons/react";
+import { ArrowRight, Check, DownloadSimple, PencilSimple, ShareNetwork, TShirt } from "@phosphor-icons/react";
 import { AvatarEditor } from "@/components/avatar-editor";
-import { Modal } from "@/components/modal";
 import { ShareCard, useShareImage } from "@/components/challenge-share";
 import { DepthGauge } from "@/components/depth-gauge";
 import { challenge, days, nextRiverLevel, riverLevelFor } from "@/data/challenges/oracion-7-dias";
 import type { Avatar } from "@/data/avatar";
-import { useChallengeProgress, type ChallengeStatus, type Entry } from "@/hooks/use-challenge-progress";
-import { addDays, bogotaToday, DEV_TODAY_KEY, formatLong } from "@/lib/challenge/dates";
+import { useChallengeProgress, type Entry } from "@/hooks/use-challenge-progress";
+import { formatLong } from "@/lib/challenge/dates";
 
-type DayState = "done" | "today" | "missed" | "future";
-
-const stateLabel: Record<DayState, string> = {
-  done: "completado",
-  today: "hoy",
-  missed: "no se completó",
-  future: "aún no se abre",
-};
-
+// El reto es una guía: todos los días están abiertos, se hacen cuando la persona quiera y en el orden
+// que quiera, y lo guardado se puede editar siempre. Se sugiere seguir por el primer día sin completar.
 export default function ChallengeApp() {
   const c = useChallengeProgress(challenge);
   const [picked, setPicked] = useState<number | null>(null);
 
-  const states: DayState[] = days.map(({ number }) => {
-    if (c.isCompleted(number)) return "done";
-    if (c.status !== "in_progress" && c.status !== "finished") return "future";
-    if (number > c.dayNumber) return "future";
-    if (number === c.dayNumber) return "today";
-    return "missed";
-  });
-
-  const defaultDay = Math.min(Math.max(c.dayNumber, 1), challenge.totalDays);
-  const selected = picked ?? defaultDay;
-  // La imagen se habilita al completar el último día o cuando el reto ya se cerró.
-  // Días que todavía se pueden completar: el de hoy (si falta) y los que no han llegado.
-  const remaining = c.status === "finished" ? 0 : states.filter((s) => s === "today" || s === "future").length;
-  const canShare = c.completedCount > 0 && (c.isCompleted(challenge.totalDays) || c.status === "finished");
+  const selected = picked ?? c.nextDay ?? 1;
+  // La imagen muestra la profundidad alcanzada: basta con un día completado.
+  const canShare = c.completedCount > 0;
 
   return (
     <>
@@ -68,20 +49,20 @@ export default function ChallengeApp() {
               </div>
 
               <ol className="reto-dots" aria-label="Días del reto">
-                {days.map((d, i) => {
-                  const state = states[i];
-                  const isToday = c.status === "in_progress" && d.number === c.dayNumber;
+                {days.map((d) => {
+                  const done = c.isCompleted(d.number);
+                  const isNext = c.ready && d.number === c.nextDay;
                   return (
                     <li key={d.number}>
                       <button
-                        className={`reto-dot is-${state} ${isToday ? "is-today" : ""} ${selected === d.number ? "is-selected" : ""}`}
+                        className={`reto-dot ${done ? "is-done" : ""} ${isNext ? "is-next" : ""} ${selected === d.number ? "is-selected" : ""}`}
                         aria-pressed={selected === d.number}
-                        aria-label={`Día ${d.number}, ${d.title}: ${stateLabel[state]}`}
+                        aria-label={`Día ${d.number}, ${d.title}: ${done ? "completado" : isNext ? "sigue este" : "pendiente"}`}
                         onClick={() => setPicked(d.number)}
                       >
                         <span className="reto-dot-long">Día {d.number}</span>
                         <span className="reto-dot-short">{d.number}</span>
-                        {isToday && <span className="reto-dot-badge">Hoy</span>}
+                        {isNext && <span className="reto-dot-badge">Sigue</span>}
                       </button>
                     </li>
                   );
@@ -91,18 +72,17 @@ export default function ChallengeApp() {
               <DayPanel
                 key={selected}
                 day={selected}
-                state={states[selected - 1]}
-                today={c.today}
                 entry={c.entries[selected]}
                 draft={c.drafts[selected]}
+                nextDay={c.nextDay}
                 onDraft={(text) => c.setDraft(selected, text)}
                 onDiscard={() => c.discardDraft(selected)}
                 onSave={(text) => {
-                  const saved = c.save(selected, text);
-                  // Si el día ya se cerró, se queda en ese día para mostrar el aviso.
-                  if (!saved) setPicked(selected);
-                  return saved;
+                  c.save(selected, text);
+                  // Se queda en el día que acaba de guardar, aunque el sugerido cambie.
+                  setPicked(selected);
                 }}
+                onGoTo={setPicked}
               />
             </div>
           </section>
@@ -122,8 +102,6 @@ export default function ChallengeApp() {
             onAvatar={c.updateAvatar}
             completed={c.completedCount}
             canShare={canShare}
-            status={c.status}
-            remaining={remaining}
             onReset={() => {
               c.reset();
               setPicked(null);
@@ -131,10 +109,6 @@ export default function ChallengeApp() {
           />
         </aside>
       </div>
-
-      {process.env.NODE_ENV === "development" && (
-        <DevTools today={c.today} status={c.status} dayNumber={c.dayNumber} onChange={c.refresh} />
-      )}
     </>
   );
 }
@@ -162,32 +136,28 @@ function NameField({ ready, value, onChange }: { ready: boolean; value: string; 
 
 function DayPanel({
   day,
-  state,
-  today,
   entry,
   draft,
+  nextDay,
   onDraft,
   onDiscard,
   onSave,
+  onGoTo,
 }: {
   day: number;
-  state: DayState;
-  today: string | null;
   entry?: Entry;
   draft?: string;
+  nextDay: number | null;
   onDraft: (text: string) => void;
   onDiscard: () => void;
-  onSave: (text: string) => boolean;
+  onSave: (text: string) => void;
+  onGoTo: (day: number) => void;
 }) {
   const data = days[day - 1];
   const id = useId();
   const [error, setError] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [lateSave, setLateSave] = useState(false);
 
-  // Hoy se puede escribir; si ya se guardó, se puede editar hasta que termine el día.
-  const isToday = state === "today" || (state === "done" && entry?.completedOn === today);
-  const editing = isToday && (!entry || draft !== undefined);
+  const editing = !entry || draft !== undefined;
   const text = draft ?? (entry ? entry.text : "");
   const enough = text.trim().length >= challenge.minNoteLength;
 
@@ -196,27 +166,11 @@ function DayPanel({
       setError(true);
       return;
     }
-    setConfirming(true);
+    onSave(text);
   };
 
-  let footer: React.ReactNode = null;
-  if (state === "future") {
-    footer = (
-      <p className="reto-day-msg">
-        <LockSimple aria-hidden="true" /> Este día se abre el {formatLong(addDays(challenge.startsOn, day - 1))}.
-      </p>
-    );
-  } else if (state === "missed") {
-    footer = (
-      <p className="reto-day-msg is-neutral">
-        {lateSave
-          ? "El día terminó a medianoche y ya no se pudo guardar."
-          : draft?.trim()
-            ? "Este día se cerró antes de que lo guardaras."
-            : "Este día ya se cerró. Puedes leer la pregunta y reflexionar igual."}
-      </p>
-    );
-  } else if (editing) {
+  let footer: React.ReactNode;
+  if (editing) {
     footer = (
       <div className="reto-day-action">
         <button className="primary-btn" onClick={submit}>
@@ -229,16 +183,19 @@ function DayPanel({
         )}
       </div>
     );
-  } else if (entry) {
+  } else {
     footer = (
       <div className="reto-day-action">
         <p className="reto-day-msg is-done">
           <Check weight="bold" aria-hidden="true" />
-          {isToday ? "Completaste este día. Puedes editarlo hasta que termine el día." : `Completaste este día el ${formatLong(entry.completedOn)}.`}
+          Completaste este día el {formatLong(entry.completedOn)}.
         </p>
-        {isToday && (
-          <button className="secondary-btn reto-edit-btn" onClick={() => onDraft(entry.text)}>
-            <PencilSimple aria-hidden="true" weight="bold" /> Editar
+        <button className="secondary-btn reto-edit-btn" onClick={() => onDraft(entry.text)}>
+          <PencilSimple aria-hidden="true" weight="bold" /> Editar
+        </button>
+        {nextDay !== null && nextDay !== day && (
+          <button className="secondary-btn reto-edit-btn" onClick={() => onGoTo(nextDay)}>
+            Ir al día {nextDay} <ArrowRight aria-hidden="true" weight="bold" />
           </button>
         )}
       </div>
@@ -246,7 +203,7 @@ function DayPanel({
   }
 
   return (
-    <article className={`reto-day-panel is-${state}`} aria-labelledby={`${id}-q`}>
+    <article className="reto-day-panel" aria-labelledby={`${id}-q`}>
       <p className="reto-kicker reto-kicker-gold">
         Día {data.number} · {data.title}
       </p>
@@ -280,52 +237,15 @@ function DayPanel({
               : `Mínimo una frase corta (${challenge.minNoteLength} caracteres).`}
           </p>
         </>
-      ) : entry ? (
+      ) : (
         <div className="reto-saved">
           <p className="reto-field-label">Lo que le dije a Dios</p>
           <p className="reto-saved-text">{entry.text}</p>
         </div>
-      ) : state === "missed" && draft?.trim() ? (
-        <div className="reto-saved">
-          <p className="reto-field-label">Lo que alcanzaste a escribir</p>
-          <p className="reto-saved-text">{draft.trim()}</p>
-        </div>
-      ) : null}
+      )}
 
       {footer}
-
-      {confirming && (
-        <ConfirmSave
-          day={day}
-          text={text.trim()}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => {
-            if (!onSave(text)) setLateSave(true);
-            setConfirming(false);
-          }}
-        />
-      )}
     </article>
-  );
-}
-
-function ConfirmSave({ day, text, onCancel, onConfirm }: { day: number; text: string; onCancel: () => void; onConfirm: () => void }) {
-  return (
-    <Modal className="confirm-card reto-confirm" aria-labelledby="reto-confirm-title" onClose={onCancel}>
-      <h2 id="reto-confirm-title">¿Guardar el día {day}?</h2>
-      <p className="reto-confirm-text">{text}</p>
-      <p className="reto-confirm-note">
-        <LockSimple aria-hidden="true" weight="bold" /> Una vez termine el día, no lo podrás editar.
-      </p>
-      <div>
-        <button className="secondary-btn" onClick={onCancel}>
-          Seguir escribiendo
-        </button>
-        <button className="primary-btn" onClick={onConfirm} data-autofocus>
-          Sí, guardar
-        </button>
-      </div>
-    </Modal>
   );
 }
 
@@ -336,8 +256,6 @@ function ProgressCard({
   onAvatar,
   completed,
   canShare,
-  status,
-  remaining,
   onReset,
 }: {
   ready: boolean;
@@ -346,8 +264,6 @@ function ProgressCard({
   onAvatar: (patch: Partial<Avatar>) => void;
   completed: number;
   canShare: boolean;
-  status: ChallengeStatus | null;
-  remaining: number;
   onReset: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -359,11 +275,7 @@ function ProgressCard({
 
   let hint: string;
   if (!next) hint = "Completaste los 7 días. ¡Llegaste a lo más profundo!";
-  else if (status === "not_started") hint = `El reto empieza el ${formatLong(challenge.startsOn)}.`;
-  else if (status === "finished") hint = "El reto terminó. ¡Gracias por ser parte!";
-  else if (remaining === 0) hint = "Completaste el último día. ¡Gracias por ser parte!";
-  else if (!level) hint = "Completa el día de hoy para meter los pies al agua.";
-  else if (missing > remaining) hint = `${remaining === 1 ? "Queda 1 día" : `Quedan ${remaining} días`} del reto: cada uno suma.`;
+  else if (!level) hint = "Completa un día para meter los pies al agua. Ve a tu ritmo.";
   else hint = `${missing === 1 ? "Falta 1 día" : `Faltan ${missing} días`} para llegar ${next.level === 4 ? "a un río para nadar" : next.title.toLowerCase()}.`;
 
   return (
@@ -404,9 +316,7 @@ function ProgressCard({
         <p className="reto-depth-later">
           {canShare
             ? "Comparte la imagen con la profundidad a la que llegaste."
-            : status === "finished"
-              ? "La imagen necesita al menos un día completado."
-              : "Podrás crear y compartir tu imagen cuando termine el reto."}
+            : "Completa al menos un día para crear tu imagen."}
         </p>
       )}
       {canShare && (
@@ -452,62 +362,5 @@ function ProgressCard({
         </div>
       )}
     </section>
-  );
-}
-
-// Solo en desarrollo: simula la fecha de Bogotá para probar los 7 días.
-function DevTools({
-  today,
-  status,
-  dayNumber,
-  onChange,
-}: {
-  today: string | null;
-  status: ChallengeStatus | null;
-  dayNumber: number;
-  onChange: () => void;
-}) {
-  const [open, setOpen] = useState(true);
-
-  const shift = (n: number) => {
-    localStorage.setItem(DEV_TODAY_KEY, addDays(bogotaToday(), n));
-    onChange();
-  };
-  const reset = () => {
-    localStorage.removeItem(DEV_TODAY_KEY);
-    onChange();
-  };
-  const wipe = () => {
-    for (const k of Object.keys(localStorage)) if (k.startsWith("deepflow:")) localStorage.removeItem(k);
-    window.location.reload();
-  };
-
-  if (!open) {
-    return (
-      <button className="reto-dev-toggle" onClick={() => setOpen(true)}>
-        Dev
-      </button>
-    );
-  }
-  return (
-    <div className="reto-dev" role="region" aria-label="Herramientas de desarrollo">
-      <strong>Simulación local</strong>
-      <span>
-        Hoy: {today ?? "…"} {status === "in_progress" ? `(día ${dayNumber})` : status ? `(${status})` : ""}
-      </span>
-      <div>
-        <button onClick={() => shift(-1)} aria-label="Día anterior">
-          <CaretLeft />
-        </button>
-        <button onClick={() => shift(1)} aria-label="Día siguiente">
-          <CaretRight />
-        </button>
-        <button onClick={reset}>Fecha real</button>
-        <button onClick={wipe}>Borrar datos</button>
-        <button onClick={() => setOpen(false)} aria-label="Ocultar">
-          ×
-        </button>
-      </div>
-    </div>
   );
 }
