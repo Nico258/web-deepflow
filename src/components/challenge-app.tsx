@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Check, DownloadSimple, PencilSimple, ShareNetwork, TShirt } from "@phosphor-icons/react";
 import { AvatarEditor } from "@/components/avatar-editor";
 import { ShareCard, useShareImage } from "@/components/challenge-share";
@@ -15,6 +15,8 @@ import { formatLong } from "@/lib/challenge/dates";
 export default function ChallengeApp() {
   const c = useChallengeProgress(challenge);
   const [picked, setPicked] = useState<number | null>(null);
+  // Día al que se llegó con «Ir al día N»: su pregunta recibe el foco al aparecer.
+  const [focusDay, setFocusDay] = useState<number | null>(null);
 
   const selected = picked ?? c.nextDay ?? 1;
   // La imagen muestra la profundidad alcanzada: basta con un día completado.
@@ -58,7 +60,10 @@ export default function ChallengeApp() {
                         className={`reto-dot ${done ? "is-done" : ""} ${isNext ? "is-next" : ""} ${selected === d.number ? "is-selected" : ""}`}
                         aria-pressed={selected === d.number}
                         aria-label={`Día ${d.number}, ${d.title}: ${done ? "completado" : isNext ? "sigue este" : "pendiente"}`}
-                        onClick={() => setPicked(d.number)}
+                        onClick={() => {
+                          setPicked(d.number);
+                          setFocusDay(null);
+                        }}
                       >
                         <span className="reto-dot-long">Día {d.number}</span>
                         <span className="reto-dot-short">{d.number}</span>
@@ -72,6 +77,8 @@ export default function ChallengeApp() {
               <DayPanel
                 key={selected}
                 day={selected}
+                ready={c.ready}
+                focusOnMount={focusDay === selected}
                 entry={c.entries[selected]}
                 draft={c.drafts[selected]}
                 nextDay={c.nextDay}
@@ -82,7 +89,10 @@ export default function ChallengeApp() {
                   // Se queda en el día que acaba de guardar, aunque el sugerido cambie.
                   setPicked(selected);
                 }}
-                onGoTo={setPicked}
+                onGoTo={(day) => {
+                  setPicked(day);
+                  setFocusDay(day);
+                }}
               />
             </div>
           </section>
@@ -136,6 +146,8 @@ function NameField({ ready, value, onChange }: { ready: boolean; value: string; 
 
 function DayPanel({
   day,
+  ready,
+  focusOnMount,
   entry,
   draft,
   nextDay,
@@ -145,6 +157,8 @@ function DayPanel({
   onGoTo,
 }: {
   day: number;
+  ready: boolean;
+  focusOnMount: boolean;
   entry?: Entry;
   draft?: string;
   nextDay: number | null;
@@ -156,6 +170,13 @@ function DayPanel({
   const data = days[day - 1];
   const id = useId();
   const [error, setError] = useState(false);
+  const question = useRef<HTMLHeadingElement>(null);
+
+  // Al cambiar de día con «Ir al día N» el panel se vuelve a montar: el foco pasa a la nueva pregunta
+  // para que con teclado o lector de pantalla no se pierda el lugar.
+  useEffect(() => {
+    if (focusOnMount) question.current?.focus();
+  }, [focusOnMount]);
 
   const editing = !entry || draft !== undefined;
   const text = draft ?? (entry ? entry.text : "");
@@ -173,7 +194,8 @@ function DayPanel({
   if (editing) {
     footer = (
       <div className="reto-day-action">
-        <button className="primary-btn" onClick={submit}>
+        {/* Hasta leer lo guardado no se puede escribir: la carga reemplazaría lo escrito. */}
+        <button className="primary-btn" onClick={submit} disabled={!ready}>
           {entry ? "Guardar cambios" : "Marcar este día como completado"}
         </button>
         {entry && (
@@ -188,7 +210,7 @@ function DayPanel({
       <div className="reto-day-action">
         <p className="reto-day-msg is-done">
           <Check weight="bold" aria-hidden="true" />
-          Completaste este día el {formatLong(entry.completedOn)}.
+          {entry.completedOn ? `Completaste este día el ${formatLong(entry.completedOn)}.` : "Completaste este día."}
         </p>
         <button className="secondary-btn reto-edit-btn" onClick={() => onDraft(entry.text)}>
           <PencilSimple aria-hidden="true" weight="bold" /> Editar
@@ -207,7 +229,7 @@ function DayPanel({
       <p className="reto-kicker reto-kicker-gold">
         Día {data.number} · {data.title}
       </p>
-      <h2 className="reto-question" id={`${id}-q`}>
+      <h2 className="reto-question" id={`${id}-q`} ref={question} tabIndex={-1}>
         {data.question}
       </h2>
       <figure className="reto-verse">
@@ -224,6 +246,7 @@ function DayPanel({
             aria-describedby={`${id}-help`}
             aria-invalid={error && !enough}
             value={text}
+            disabled={!ready}
             onChange={(e) => {
               onDraft(e.target.value);
               if (e.target.value.trim().length >= challenge.minNoteLength) setError(false);

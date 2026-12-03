@@ -14,9 +14,9 @@ export const challenge = {
   slug: "oracion-7-dias",
   theme: "Hablo con Dios todos los días",
   intro:
-    "Un reto de 7 días para tener una pequeña conversación con Dios cada día: genuina, íntima y sin barreras.",
+    "Una guía de 7 días para tener pequeñas conversaciones con Dios a tu ritmo: genuinas, íntimas y sin barreras.",
   commitment:
-    "Durante los próximos 7 días voy a separar al menos 5 minutos para hablar con Dios.",
+    "En cada uno de estos 7 días voy a separar al menos 5 minutos para hablar con Dios.",
   commitmentNote: "No necesito palabras perfectas, solamente un corazón dispuesto.",
   // Versículo para recordar: Dios escucha a quien le habla de verdad, no a quien usa palabras perfectas.
   verse: { text: "Cercano está Jehová a todos los que le invocan, a todos los que le invocan de veras.", ref: "Salmos 145:18" } satisfies Verse,

@@ -9,6 +9,7 @@ import { bogotaToday } from "@/lib/challenge/dates";
 // completados, lo que escribió cada día y el nombre. No se envía nada a ningún servidor.
 // Es una guía, sin fechas: cada día se hace (y se edita) cuando la persona quiera, en el orden que quiera.
 
+// completedOn es "YYYY-MM-DD", o "" si lo guardado tenía una fecha dañada (el texto se conserva).
 export type Entry = { completedOn: string; text: string };
 
 type Saved = {
@@ -26,6 +27,8 @@ const empty: Saved = { name: null, entries: {}, drafts: {}, avatar: defaultAvata
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
+const isValidDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+
 // Lee lo guardado descartando lo que no tenga la forma esperada (datos dañados o editados a mano).
 export function parseChallenge(raw: string | null): Saved {
   if (!raw) return empty;
@@ -36,7 +39,7 @@ export function parseChallenge(raw: string | null): Saved {
     if (isObject(parsed.entries)) {
       for (const [day, e] of Object.entries(parsed.entries)) {
         if (isObject(e) && typeof e.completedOn === "string" && typeof e.text === "string") {
-          entries[Number(day)] = { completedOn: e.completedOn, text: e.text };
+          entries[Number(day)] = { completedOn: isValidDate(e.completedOn) ? e.completedOn : "", text: e.text };
         }
       }
     }
