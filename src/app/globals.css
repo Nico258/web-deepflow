@@ -373,7 +373,6 @@ a.brand{text-decoration:none}
 @container (max-width:470px){.reto-dot-long{display:none}.reto-dot-short{display:inline}}
 .reto-dot.is-done{background:#4f7668;border-color:#4f7668;color:#fff}
 .reto-dot.is-next{border:2px solid #2f78ad;color:#2f78ad;box-shadow:0 0 0 4px #2f78ad1f}
-.reto-dot.is-next.is-done{color:#fff}
 .reto-dot.is-selected:after{content:"";position:absolute;left:50%;bottom:-12px;border:6px solid transparent;border-top-color:var(--navy);transform:translateX(-50%)}
 .reto-dot-badge{position:absolute;top:-9px;left:50%;padding:1px 6px;border-radius:99px;background:#c69a4a;color:#fff;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;transform:translateX(-50%)}
 
