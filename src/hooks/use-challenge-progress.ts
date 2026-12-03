@@ -6,7 +6,8 @@ import { readPassportName } from "@/hooks/use-passport-storage";
 import { bogotaToday } from "@/lib/challenge/dates";
 
 // Todo el reto vive en este dispositivo, como el Pasaporte del Cielo: los días
-// completados, lo que escribió cada día y el nombre. No se envía nada a ningún servidor.
+// completados, lo que escribió cada día y el nombre. A ningún servidor se envía nada de eso: solo
+// un evento anónimo al completar un día (qué día y cuántos lleva, lib/metricas.ts).
 // Es una guía, sin fechas: cada día se hace (y se edita) cuando la persona quiera, en el orden que quiera.
 
 // completedOn es "YYYY-MM-DD", o "" si lo guardado tenía una fecha dañada (el texto se conserva).

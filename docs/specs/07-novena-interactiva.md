@@ -16,7 +16,7 @@ Código: página en `src/app/novena/`, motor del juego y validador en `src/game/
 - **Juegas como el personaje del capítulo**, no con el monigote del reto.
 - **Tono juvenil**, con el encanto de un juego: humor ligero en los diálogos, personajes con personalidad, momentos de asombro.
 - **Sin oraciones de la novena.** Al cerrar cada capítulo aparece una cita bíblica (NTV, con el mismo aviso del resto del sitio) y una pregunta corta para pensar.
-- **Todo se guarda en el dispositivo**, igual que el pasaporte y el reto. No hay cuentas ni servidor.
+- **Todo se guarda en el dispositivo**, igual que el pasaporte y el reto. No hay cuentas ni servidor. Solo se cuentan, de forma anónima, los capítulos que se empiezan y se terminan (§6, «Métricas anónimas»).
 - **Lleva música y efectos de sonido** sacados de packs gratuitos (§5).
 
 ### Capítulos
