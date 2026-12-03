@@ -43,6 +43,8 @@ const chapter: Chapter = {
       "#####d######",
     ],
     exits: [{ at: [5, 7], to: "barrio", arrive: [5, 5] }],
+
+    art: "cap02-casa-maria",
   },
 
   maps: {
@@ -74,6 +76,8 @@ const chapter: Chapter = {
         "##############################",
       ],
       exits: [{ at: [5, 4], to: "main", arrive: [5, 6] }],
+
+      art: "cap02-nazaret",
     },
   },
 

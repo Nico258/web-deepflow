@@ -392,7 +392,7 @@ Las filas pueden tener distinto largo: el motor completa con `#`. Los personajes
 - **Con arte:** el mapa lleva `art: "cap08-campos"` y el motor carga `public/novena/mapas/cap08-campos.json`, el JSON que exporta Tiled. Las imágenes de sus tilesets se buscan **por nombre de archivo** en `public/novena/tiles/`, sea cual sea la carpeta desde donde las usaba Tiled.
 - **`pnpm novena:mapas`** (`scripts/novena-mapas.mjs`, Node 22.6 o más nuevo), para cada mapa con `art`:
   - arma `public/novena/mapas/<art>.json` con los bloques de colores, **salvo que ya tenga arte** (entonces no lo toca);
-  - deja en `docs/novena/diseno/` el material de partida para quien diseña, con las mismas carpetas que la carpeta compartida: `09-mapas/<art>/<art>.tmx` (el mapa con las capas de la guía de arte y los bloques de colores) y `01-tiles/greybox.png`. Se suben tal cual.
+  - deja en `docs/novena/diseno/` el material de partida para quien diseña, con las mismas carpetas que la carpeta compartida: `09-mapas/<art>/<art>.tmx` (el mapa con las capas de la guía de arte y los bloques de colores) y `01-tiles/greybox.png`. Se suben tal cual. El `plano.png` de cada mapa (el plano de la guía de arte, con zonas y personajes) no lo arma el script: se agrega a mano en la misma carpeta.
   - Mientras el mapa sea de bloques de colores, **si se cambian las letras hay que volver a correrlo**; el validador lo recuerda.
 - **Al llegar el arte:** se copia el `.json` exportado a `public/novena/mapas/` (con el mismo nombre de `art`) y los PNG de sus tilesets a `public/novena/tiles/`, y se corre `pnpm test:novena`.
 
@@ -476,7 +476,7 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 - Guion de los capítulos 1 a 7, 9 y ★: diálogos y pasos, siguiendo el estándar de §3.
 - Revisar contra el texto oficial de la NTV las citas del capítulo 8 (Lucas 2:10-12 en el anuncio, Lucas 2:14 en el canto y el versículo del cierre).
 - Botón para silenciar el sonido, cuando haya sonido.
-- Subir a la carpeta compartida el material de partida del mapa del capítulo 8 (`docs/novena/diseno/`: `01-tiles/greybox.png` y `09-mapas/cap08-campos/cap08-campos.tmx`).
+- Subir a la carpeta compartida el material de partida de los mapas de los capítulos 2 y 8 (`docs/novena/diseno/`: `01-tiles/greybox.png` y, por mapa, `09-mapas/<art>/` con el `.tmx` y `plano.png`).
 - Carga, etapas siguientes: caché largo para `public/novena/` (archivos con versión en el nombre y cabeceras en `next.config.ts`), atlas de sprites por capítulo, aviso de peso en el validador y sonido comprimido que se carga por capítulo. Después, medir en celulares reales (tiempo hasta el primer diálogo, FPS al arrear ovejas, kB descargados).
 
 ## 9. Fuera de alcance por ahora
