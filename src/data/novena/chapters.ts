@@ -19,7 +19,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "Zacarías",
     passage: "Lucas 1:5-25",
     summary: "Un sacerdote anciano entra a ofrecer el incienso y sale sin poder hablar.",
+    setting: "Jerusalén, a la hora en que sube el incienso",
     mapAt: { x: 52, y: 64 },
+    load: () => import("./capitulos/01-templo").then((m) => m.default),
   },
   {
     number: 2,
