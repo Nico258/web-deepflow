@@ -27,9 +27,8 @@ export default function NovenaPage() {
 
         <footer className="site-note">
           <p>
-            Los capítulos que completas se guardan solo en este dispositivo, dentro de tu navegador. No usamos cookies. Para
-            mejorar el juego contamos, de forma anónima, cuántas veces se empieza y se termina cada capítulo, sin ningún dato
-            tuyo. Si borras los datos del sitio, se pierde tu avance.
+            Los capítulos que completas se guardan solo en este dispositivo, dentro de tu navegador. No usamos cookies ni
+            enviamos nada a ningún servidor. Si borras los datos del sitio, se pierde tu avance.
           </p>
         </footer>
       </main>
