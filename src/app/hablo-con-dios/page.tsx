@@ -39,7 +39,7 @@ export default function ChallengePage() {
 
         <section className="reto-share" aria-labelledby="compartir-title">
           <p className="reto-kicker reto-kicker-green">Después de los 7 días</p>
-          <h2 id="compartir-title">Para compartir en la siguiente reunión</h2>
+          <h2 id="compartir-title">Para reflexionar al terminar el reto</h2>
           <ol>
             {shareQuestions.map((q, i) => (
               <li key={q}>

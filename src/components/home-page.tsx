@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowSquareOut, Clock, MapPin } from "@phosphor-icons/react/dist/ssr";
 import { ActivityCarousel } from "@/components/activity-carousel";
-import { ChallengeDateLabel, ChallengeDayDots } from "@/components/challenge-day-dots";
+import { ChallengeDayDots, ChallengeProgressLabel } from "@/components/challenge-day-dots";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { challenge } from "@/data/challenges/oracion-7-dias";
@@ -51,11 +51,10 @@ export default function HomePage() {
             <Link className="home-activity-card home-activity-card--reto" href="/hablo-con-dios">
               <span className="home-activity-title">{challenge.theme}</span>
               <span className="home-activity-description">
-                Un reto de 7 días para separar al menos 5 minutos y hablar con Dios, y ver cómo el grupo avanza
-                junto.
+                Una guía de 7 días para separar al menos 5 minutos y hablar con Dios, a tu ritmo.
               </span>
-              <ChallengeDayDots startsOn={challenge.startsOn} totalDays={challenge.totalDays} />
-              <ChallengeDateLabel startsOn={challenge.startsOn} totalDays={challenge.totalDays} />
+              <ChallengeDayDots slug={challenge.slug} totalDays={challenge.totalDays} />
+              <ChallengeProgressLabel slug={challenge.slug} totalDays={challenge.totalDays} />
               <span className="home-activity-link">
                 Ir al reto <ArrowRight aria-hidden="true" size={17} />
               </span>

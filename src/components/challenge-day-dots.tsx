@@ -1,21 +1,36 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { addDays, bogotaToday, daysBetween, formatLong } from "@/lib/challenge/dates";
+import { challengeKey, parseChallenge } from "@/hooks/use-challenge-progress";
 
-// Círculos de los días del reto, rellenos según el día del calendario (hora de
-// Bogotá), iguales para todos: el primer día del reto hay 1 lleno, el segundo 2…
-// Se calcula en el navegador para no depender de la fecha en que se generó la página.
-const noop = () => () => {};
+// Círculos de los días del reto en la tarjeta del inicio: se llenan con los días que esta
+// persona ya completó (en este navegador). Se leen en el navegador; en el servidor salen vacíos.
+const subscribe = (onChange: () => void) => {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+};
 
-export function ChallengeDayDots({ startsOn, totalDays }: { startsOn: string; totalDays: number }) {
-  const today = useSyncExternalStore(noop, bogotaToday, () => null);
-  const elapsed = today ? Math.min(Math.max(daysBetween(startsOn, today) + 1, 0), totalDays) : 0;
+function useSavedRaw(slug: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      try {
+        return localStorage.getItem(challengeKey(slug));
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+}
+
+export function ChallengeDayDots({ slug, totalDays }: { slug: string; totalDays: number }) {
+  const entries = parseChallenge(useSavedRaw(slug)).entries;
 
   return (
     <span className="home-activity-days" aria-hidden="true">
       {Array.from({ length: totalDays }, (_, i) => (
-        <span key={i} className={i < elapsed ? "is-filled" : undefined}>
+        <span key={i} className={i + 1 in entries ? "is-filled" : undefined}>
           {i + 1}
         </span>
       ))}
@@ -23,15 +38,14 @@ export function ChallengeDayDots({ startsOn, totalDays }: { startsOn: string; to
   );
 }
 
-// Texto bajo los círculos: «Desde el…» mientras el reto no ha terminado y «Hasta el…»
-// desde el día siguiente al último.
-export function ChallengeDateLabel({ startsOn, totalDays }: { startsOn: string; totalDays: number }) {
-  const today = useSyncExternalStore(noop, bogotaToday, () => null);
-  const finished = today ? daysBetween(startsOn, today) + 1 > totalDays : false;
+// Texto bajo los círculos: cuántos días lleva o, si no ha empezado, que va a su ritmo.
+export function ChallengeProgressLabel({ slug, totalDays }: { slug: string; totalDays: number }) {
+  const entries = parseChallenge(useSavedRaw(slug)).entries;
+  const done = Object.keys(entries).map(Number).filter((n) => n >= 1 && n <= totalDays).length;
 
   return (
     <span className="home-activity-meta">
-      {finished ? `Hasta el ${formatLong(addDays(startsOn, totalDays - 1))}` : `Desde el ${formatLong(startsOn)}`}
+      {done === 0 ? "A tu ritmo, cuando quieras" : done === totalDays ? "¡Completaste los 7 días!" : `Vas en ${done} de ${totalDays} días`}
     </span>
   );
 }
