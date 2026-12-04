@@ -73,6 +73,8 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
   }, [onComplete]);
   /** Lo pone «Empezar de nuevo», para que las métricas distingan reiniciar de volver al mapa. */
   const restarting = useRef(false);
+  /** Si la historia ya empezó alguna vez desde que se entró al capítulo (reintentar una carga fallida no cuenta). */
+  const played = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,7 +102,8 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
       bus.on("start", () => {
         started = true;
         contextoNovena.cap = info.slug;
-        medir("novena_capitulo_iniciado", { cap: info.slug, reintento: round > 0 });
+        medir("novena_capitulo_iniciado", { cap: info.slug, reintento: played.current });
+        played.current = true;
       }),
       bus.on("step", (id) => {
         step = id;

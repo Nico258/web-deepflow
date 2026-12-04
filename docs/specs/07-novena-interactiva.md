@@ -451,7 +451,7 @@ Para saber cuánta gente juega, cuánta termina cada capítulo y dónde se deja,
 
 | Evento | Cuándo | Datos |
 |---|---|---|
-| `novena_capitulo_iniciado` | Se quita la portada y empieza la historia | Capítulo y si es un reintento |
+| `novena_capitulo_iniciado` | Se quita la portada y empieza la historia | Capítulo y si es un reintento (ya lo había empezado sin salir al mapa) |
 | `novena_capitulo_completado` | Se llega al cierre | Capítulo |
 | `novena_salida` | Se deja el capítulo sin terminar | Capítulo, id del paso donde iba y cómo (volvió al mapa, cerró la pestaña o empezó de nuevo) |
 | `novena_error_carga` | No se pudo descargar el capítulo | Capítulo |
@@ -459,7 +459,9 @@ Para saber cuánta gente juega, cuánta termina cada capítulo y dónde se deja,
 
 - **Nunca** se manda texto escrito por la persona ni un identificador que una sus visitas.
 - Para quien escribe capítulos: el `id` de cada paso aparece en los reportes de dónde se deja el juego, así que conviene que diga qué pasa en él (`buscar-agua`, no `paso3`).
-- En el celular, cerrar la app desde el selector a veces no avisa a la página. Por eso cuánta gente abandona se calcula como iniciados menos completados, y `novena_salida` sirve para ver **dónde**, no **cuántos**.
+- En el celular, cerrar la app desde el selector a veces no avisa a la página. Por eso `novena_salida` sirve para ver **dónde** se deja, no **cuántos** lo dejan.
+- Cuántas partidas se abandonan: iniciados − completados − salidas con `como: reinicio`. Las últimas se restan porque cada «Empezar de nuevo» cuenta otro iniciado, y quien reinicia sigue jugando. Por lo mismo, el porcentaje que termina es completados ÷ (iniciados − salidas con `como: reinicio`).
+- Son **partidas, no personas**: quien sale al mapa y vuelve a entrar, o juega de nuevo un capítulo terminado, cuenta otra vez.
 
 ## 7. Plan de trabajo
 

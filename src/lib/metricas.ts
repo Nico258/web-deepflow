@@ -5,7 +5,7 @@
 // Solo datos del sitio: qué capítulo, qué paso, qué día.
 
 type Eventos = {
-  /** Se quitó la portada y empezó la historia. `reintento`: si fue con «Empezar de nuevo». */
+  /** Se quitó la portada y empezó la historia. `reintento`: si ya la había empezado sin salir al mapa («Empezar de nuevo» o «Jugar de nuevo»). */
   novena_capitulo_iniciado: { cap: string; reintento: boolean };
   novena_capitulo_completado: { cap: string };
   /**
