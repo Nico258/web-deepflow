@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { chapterLabel, chapters } from "@/data/novena/chapters";
@@ -32,13 +33,19 @@ declare global {
 }
 
 const playable = chapters.filter((c) => c.load);
+const CHAPTERS_DIR = join(process.cwd(), "src/data/novena/capitulos");
+const requireFromTest = createRequire(join(process.cwd(), "tests/novena/capitulos.spec.ts"));
 
 /**
- * Carga el guion fuera del navegador. Playwright convierte los módulos a CommonJS, así que
- * `m.default` de chapters.ts llega envuelto una vez más.
+ * Carga el guion fuera del navegador, con `require` y no con `info.load()`: en Node anterior a 22.15,
+ * Playwright no convierte los .ts que se piden con un `import()` como el de chapters.ts, y la prueba
+ * falla con «Unexpected token 'export'». El archivo se busca por su número (`NN-nombre.ts`, spec 07 §3).
  */
 async function loadChapter(info: ChapterInfo): Promise<Chapter> {
-  const loaded = (await info.load!()) as Chapter | { default: Chapter };
+  const prefix = `${String(info.number).padStart(2, "0")}-`;
+  const file = readdirSync(CHAPTERS_DIR).find((f) => f.startsWith(prefix));
+  if (!file) throw new Error(`${chapterLabel(info)}: no hay un archivo «${prefix}….ts» en src/data/novena/capitulos`);
+  const loaded = requireFromTest(join(CHAPTERS_DIR, file)) as Chapter | { default: Chapter };
   return "default" in loaded ? loaded.default : loaded;
 }
 
