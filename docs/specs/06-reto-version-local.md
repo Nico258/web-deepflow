@@ -50,7 +50,7 @@ Código: página en `src/app/hablo-con-dios/`, lógica en `src/hooks/use-challen
 
 No se usan cookies ni se envían datos de la persona. La imagen se genera en el navegador y solo sale si la persona la comparte o la descarga.
 
-Lo único que sale es un evento anónimo de métricas al completar un día (`reto_dia_completado`: qué día y cuántos lleva), para saber cómo se usa el reto. No lleva el nombre, el texto ni nada que una las visitas de una persona. Detalle en [00 §3](00-arquitectura.md), «Métricas anónimas».
+Lo único que sale son métricas anónimas: la visita a la página, los errores de JavaScript y un evento al completar un día (`reto_dia_completado`: qué día y cuántos lleva), para saber cómo se usa el reto. No lleva el nombre, el texto ni nada que una las visitas de una persona. Detalle en [00 §3](00-arquitectura.md), «Métricas anónimas».
 
 ## 4. Escenarios
 

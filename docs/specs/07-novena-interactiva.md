@@ -459,6 +459,7 @@ Para saber cuánta gente juega, cuánta termina cada capítulo y dónde se deja,
 
 - **Nunca** se manda texto escrito por la persona ni un identificador que una sus visitas.
 - Para quien escribe capítulos: el `id` de cada paso aparece en los reportes de dónde se deja el juego, así que conviene que diga qué pasa en él (`buscar-agua`, no `paso3`).
+- `novena_error_carga` no llega si la persona está sin conexión (Umami no reintenta el envío): cuenta los fallos con red, como un archivo que falta, no todos.
 - En el celular, cerrar la app desde el selector a veces no avisa a la página. Por eso `novena_salida` sirve para ver **dónde** se deja, no **cuántos** lo dejan.
 - Cuántas partidas se abandonan: iniciados − completados − salidas con `como: reinicio`. Las últimas se restan porque cada «Empezar de nuevo» cuenta otro iniciado, y quien reinicia sigue jugando. Por lo mismo, el porcentaje que termina es completados ÷ (iniciados − salidas con `como: reinicio`).
 - Son **partidas, no personas**: quien sale al mapa y vuelve a entrar, o juega de nuevo un capítulo terminado, cuenta otra vez.

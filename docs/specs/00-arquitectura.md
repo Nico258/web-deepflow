@@ -66,7 +66,7 @@ El diagrama es el del primer lanzamiento: identidad y reto de 7 días. Las **pet
 
 - Mantener Next.js (no migrar a Vite/SPA): ya existe, hay una ruta funcionando y Vercel lo despliega sin configuración. Las páginas nuevas pueden ser Server Components estáticos con «islas» de cliente (`"use client"`) para lo que habla con la API.
 - Configurar la URL de la API con una variable pública (`NEXT_PUBLIC_API_URL`) para poder apuntar a local, preview o producción.
-- Añadir una cabecera de seguridad básica (CSP) en el front: el token vive en `localStorage` y la defensa contra XSS es no cargar scripts de terceros (hoy no hay ninguno).
+- Añadir una cabecera de seguridad básica (CSP) en el front: el token vive en `localStorage` y la defensa contra XSS es no cargar scripts de terceros (hoy solo los de métricas, Vercel y Umami: §3, «Métricas anónimas»; la CSP tendría que permitirlos).
 
 ### Abierto
 
