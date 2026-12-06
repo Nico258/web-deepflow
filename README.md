@@ -52,6 +52,6 @@ Todo se guarda solo en el navegador del dispositivo (IndexedDB y `localStorage`)
 Para saber cuánta gente usa cada actividad y cuánta termina la novena, el sitio manda métricas **anónimas y sin cookies**, por eso no hace falta banner de consentimiento:
 
 - **Vercel Web Analytics** (`<Analytics />` en `src/app/layout.tsx`): visitas por página.
-- **Umami Cloud** (el `<Script>` de `layout.tsx` y `src/lib/metricas.ts`): capítulos de la novena iniciados, completados y dejados a medias (con el paso), errores de carga y de JavaScript, y días completados del reto. Solo mide en gcdeepflow.com (`data-domains`), no en local ni en las vistas previas.
+- **Umami Cloud** (el `<Script>` de `layout.tsx` y `src/lib/metricas.ts`): capítulos de la novena iniciados, completados y dejados a medias (con el paso), errores de carga y de JavaScript, y días completados del reto. Solo mide en gcdeepflow.com (`data-domains`), no en las vistas previas. En `pnpm dev` ninguno de los dos se carga.
 
 Reglas para cualquier evento nuevo: **nunca** mandar texto escrito por la persona ni un identificador propio que una visitas, y agregarlo a la lista de eventos de `metricas.ts` y de la spec que corresponda. Si se agrega algo que sí trate datos personales, hay que revisar este punto (política de tratamiento de datos y autorización, con especial cuidado porque participan menores).
