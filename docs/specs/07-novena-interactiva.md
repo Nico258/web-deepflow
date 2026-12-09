@@ -65,7 +65,7 @@ El capítulo ★ entra, pero **con prioridad baja y al final**.
   - Un **«!»** encima de quien hace avanzar el paso: en `talk`, la persona de la meta; en `flags`, quienes marcan una bandera que falta. Sale solo, del guion.
   - Si quien tiene el «!» o la zona de una meta `reach` no se ve en pantalla, una **flecha amarilla en el borde** apunta hacia allá (como las flechas blancas de las ovejas en el capítulo 8). Si está en otro mapa, apunta a la salida que lleva a él. No se ve durante diálogos ni escenas.
   - Al tocar un punto del mapa, una **marca en la casilla de destino** se queda mientras el jugador camina hacia ella.
-  - La **pista** (`hint`) del paso: se puede pedir desde el menú y aparece sola debajo del objetivo si el paso lleva más de un minuto sin cumplirse.
+  - La **pista** (`hint`) del paso: se puede pedir desde el menú y aparece sola debajo del objetivo si el paso lleva más de un minuto de juego sin cumplirse (los diálogos, las escenas y la pausa no cuentan). Si el paso se juega en más de un mapa, puede tener una pista por mapa: al cambiar de mapa, cambia el texto.
   - El objetivo se anuncia en una región viva fija (`role="status"`), así el lector de pantalla lee cada objetivo nuevo aunque la caja visible se oculte durante los diálogos.
 - **Diálogos:**
   - El texto aparece letra por letra, con una pausa corta después de la puntuación (más larga tras `.`, `!`, `?` y `…`; más corta tras `,`, `;`, `:` y `—`), como al leer en voz alta.
@@ -309,7 +309,7 @@ Las ovejas huyen del jugador: hay que ponerse detrás de ellas para empujarlas h
 
 Al huir, una oveja prefiere alejarse en línea recta, evita pegarse a muros y cercas (si no, se desliza por el borde hasta una esquina) y, entre caminos parecidos, elige el lado del corral. Tranquila (con el jugador lejos), pasta: da pasitos al azar a no más de 2 casillas de donde la dejaron, sin acercarse al jugador, así que ni se pierde ni vuelve sola al corral.
 
-La **ayuda** existe para que nadie se quede trabado: es un juego para acompañar la novena, no para frustrarse. Desde `helpAfterMs`, la preferencia por el corral crece poco a poco durante `helpRampMs`; al máximo, una oveja va hacia el corral aunque tenga que pasar cerca del jugador (por ejemplo, para salir de un muro). Solo actúa cuando el jugador se acerca a la oveja.
+La **ayuda** existe para que nadie se quede trabado: es un juego para acompañar la novena, no para frustrarse. Desde `helpAfterMs` (tiempo de juego: los diálogos y la pausa no cuentan), la preferencia por el corral crece poco a poco durante `helpRampMs`; al máximo, una oveja va hacia el corral aunque tenga que pasar cerca del jugador (por ejemplo, para salir de un muro). Solo actúa cuando el jugador se acerca a la oveja.
 
 Para un momento jugable nuevo (cargar el burro, tocar puertas…), primero hay que preguntarse si se arma con estas piezas. Si no, se agrega una meta nueva al motor, como se hizo con `herd`, para que quede disponible para los demás capítulos.
 
@@ -340,7 +340,7 @@ Así se arman los capítulos 1 a 7, 9 y ★ mientras el capítulo 8 se sigue pul
 - **Unos 5 minutos** jugando sin apuro. Como medida, el capítulo 8 tiene 5 pasos y unas 40 líneas de diálogo.
 - Un orden que funciona: un paso `auto` de introducción (dónde estamos, quién soy, qué pasa), 3 o 4 pasos con metas, **un momento especial** y el cierre.
 - Cada paso con meta tiene un `objective` corto en imperativo («Habla con Rubén», «Lleva las ovejas al corral»). Nadie debería quedarse sin saber qué hacer.
-- Y una `hint` que ayude a quien se trabó sin resolverlo del todo: dónde buscar o cómo se hace («Rubén está junto a la fogata, en el centro del campamento»). Se ve desde el menú y sola pasado un minuto. No hace falta decir con quién hablar: el «!» ya lo marca solo.
+- Y una `hint` que ayude a quien se trabó sin resolverlo del todo: dónde buscar o cómo se hace («Rubén está junto a la fogata, en el centro del campamento»). Se ve desde el menú y sola pasado un minuto de juego. Si el paso pasa por una puerta (hay que entrar a una casa), va una por mapa: `hint: { main: "…", casa: "…" }`. No hace falta decir con quién hablar: el «!» ya lo marca solo.
 - El mapa, pequeño: lo justo para el capítulo (el del 8 es de 40 × 26 casillas). Mejor pocos lugares con algo que hacer que mucho mapa vacío. Se escribe en letras y se ve con bloques de colores; no hace falta nada de Tiled para escribir el capítulo (§4).
 - `setting` en `chapters.ts`: una frase corta de ambientación para la portada, que no repita la introducción («Las colinas de Belén, en el turno de la noche»).
 

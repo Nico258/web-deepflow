@@ -371,7 +371,16 @@ export function validateChapter(chapter: Chapter): ChapterReport {
     if (seenSteps.has(step.id)) errors.push(`${where}: el id está repetido.`);
     seenSteps.add(step.id);
     if (step.goal.type !== "auto" && !step.objective) warnings.push(`${where}: no tiene \`objective\`; la persona no sabrá qué hacer.`);
-    if (step.hint !== undefined && !step.hint.trim()) errors.push(`${where}: \`hint\` está vacío.`);
+    if (typeof step.hint === "string") {
+      if (!step.hint.trim()) errors.push(`${where}: \`hint\` está vacío.`);
+    } else if (step.hint) {
+      const hints = Object.entries(step.hint);
+      if (!hints.length) errors.push(`${where}: \`hint\` no tiene ninguna pista.`);
+      for (const [map, text] of hints) {
+        if (!grids.has(map)) errors.push(`${where}: \`hint\` tiene una pista para el mapa «${map}», que no existe.`);
+        if (!text.trim()) errors.push(`${where}: la pista del mapa «${map}» está vacía.`);
+      }
+    }
     if (step.goal.type === "auto" && step.hint) warnings.push(`${where}: tiene \`hint\`, pero la meta es \`auto\` y nunca se ve.`);
     runActions(step.onStart, `${where} (onStart)`);
 
