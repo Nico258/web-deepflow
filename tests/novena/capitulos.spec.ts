@@ -22,7 +22,8 @@ import { validateArt, validateChapter } from "@/game/novena/validate";
 //    que falta) y el resto de las metas las cumple con window.__novena.completeStep(): llega a la
 //    zona o mete las ovejas al corral de una vez.
 //    Antes revisa que se vea la portada del capítulo y que se vaya sola al terminar de cargar.
-//    Termina cuando aparece el cierre con el versículo.
+//    Termina cuando aparece el cierre con el versículo. Falla si el juego se queda 20 s sin cambiar
+//    (se trabó), no por ser largo: el capítulo 3 tarda más de un minuto.
 //
 // Correr: `pnpm test:novena` (ver playwright.config.ts para elegir el navegador).
 
@@ -33,6 +34,18 @@ declare global {
 }
 
 const playable = chapters.filter((c) => c.load);
+
+/**
+ * «Se juega de punta a punta»: si en este rato no cambia nada (ni el paso, ni las banderas, ni el mapa,
+ * ni dónde está el jugador, ni la línea del diálogo), el capítulo se trabó.
+ */
+const STALL_MS = 20_000;
+/**
+ * Tope para recorrer un capítulo. Holgado a propósito: lo que avisa de un capítulo trabado es STALL_MS.
+ * Los capítulos con muchas escenas y diálogos (el 3) tardan más de un minuto, y más en un equipo lento
+ * o con varias pruebas a la vez.
+ */
+const MAX_PLAY_MS = 180_000;
 const CHAPTERS_DIR = join(process.cwd(), "src/data/novena/capitulos");
 const requireFromTest = createRequire(join(process.cwd(), "tests/novena/capitulos.spec.ts"));
 
@@ -66,6 +79,8 @@ for (const info of playable) {
   });
 
   test(`${label}: se juega de punta a punta`, async ({ page }, testInfo) => {
+    // La portada (hasta 1 min), el recorrido y el cierre.
+    test.setTimeout(MAX_PLAY_MS + 90_000);
     const mobile = testInfo.project.name === "celular";
     const problems: string[] = [];
     page.on("pageerror", (e) => problems.push(e.message));
@@ -80,24 +95,35 @@ for (const info of playable) {
     await page.waitForFunction(() => !!window.__novena, null, { timeout: 30_000 });
     await expect(cover, "La portada no se fue al terminar de cargar").toBeHidden({ timeout: 30_000 });
 
-    const deadline = Date.now() + 75_000;
+    const started = Date.now();
     const ending = page.locator(".nv-ending");
     const dialog = page.locator(".nv-dialog-layer");
     let steps = 0;
     let exitChecked = false;
     /** Cuántas veces apareció cada pregunta, para ir probando sus respuestas en orden. */
     const asked = new Map<string, number>();
+    /** Lo último que se vio (paso, banderas, mapa, dónde está el jugador, la línea del diálogo) y cuándo cambió. */
+    let lastSeen = "";
+    let changedAt = started;
 
-    while (!(await ending.isVisible())) {
-      expect(Date.now() < deadline, `${label} no llegó al cierre (paso: ${await currentStep(page)})`).toBe(true);
+    for (;;) {
+      const view = await page.evaluate(snapshot);
+      if (view.ending) break;
 
-      if (await dialog.isVisible()) {
+      // Un capítulo largo no es un capítulo trabado: falla si pasa mucho rato sin que cambie nada.
+      const seen = JSON.stringify(view);
+      if (seen !== lastSeen) [lastSeen, changedAt] = [seen, Date.now()];
+      const stalled = Date.now() - changedAt > STALL_MS;
+      const why = stalled ? `${STALL_MS / 1000} s sin que cambie nada` : `más de ${MAX_PLAY_MS / 1000} s jugando`;
+      expect(!stalled && Date.now() - started < MAX_PLAY_MS, `${label} no llegó al cierre (paso: ${view.game?.step ?? "sin juego"}; ${why})`).toBe(true);
+
+      if (view.dialog) {
         const choices = dialog.locator(".nv-choice");
-        if (await choices.count()) {
-          const question = (await dialog.locator(".nv-dialog-text").textContent()) ?? "";
+        if (view.dialog.choices) {
+          const question = view.dialog.text;
           const n = asked.get(question) ?? 0;
           asked.set(question, n + 1);
-          const choice = choices.nth(n % (await choices.count()));
+          const choice = choices.nth(n % view.dialog.choices);
           if (mobile) await choice.tap();
           else {
             await choice.focus();
@@ -130,7 +156,7 @@ for (const info of playable) {
         continue;
       }
 
-      const state = await page.evaluate(() => window.__novena!.state());
+      const state = view.game!;
       if (state.busy || state.goal === "auto" || state.done) {
         await page.waitForTimeout(100);
         continue;
@@ -158,8 +184,21 @@ for (const info of playable) {
   });
 }
 
-async function currentStep(page: Page) {
-  return page.evaluate(() => window.__novena?.state().step ?? "sin juego").catch(() => "sin juego");
+/**
+ * Lo que hay en pantalla, en una sola consulta al navegador: el cierre, el diálogo abierto (su texto y
+ * cuántas respuestas trae) y el estado del juego. Cada línea de diálogo pide dos toques (el primero
+ * muestra el texto completo), así que consultar todo de una vez acorta mucho los capítulos largos.
+ */
+function snapshot() {
+  const shown = (el: Element | null) => !!el?.checkVisibility();
+  const dialog = document.querySelector(".nv-dialog-layer");
+  return {
+    ending: shown(document.querySelector(".nv-ending")),
+    dialog: shown(dialog)
+      ? { text: dialog!.querySelector(".nv-dialog-text")?.textContent ?? "", choices: dialog!.querySelectorAll(".nv-choice").length }
+      : null,
+    game: window.__novena?.state() ?? null,
+  };
 }
 
 /** Toca (o hace clic) a un personaje si está a la vista. Devuelve false si está fuera de la pantalla. */
