@@ -283,7 +283,10 @@ const chapter: Chapter = {
     {
       id: "saludar-elisabet",
       objective: "Entra a la casa y saluda a Elisabet",
-      hint: "La casa está arriba, al centro, detrás del patio de piedra con cerca. La puerta da al patio.",
+      hint: {
+        main: "La casa está arriba, al centro, detrás del patio de piedra con cerca. La puerta da al patio.",
+        casa: "Elisabet está junto al fogón, arriba a la izquierda.",
+      },
       goal: { type: "talk", actor: "elisabet" },
       // El saludo y el canto de María. Después, un salto de tiempo: pasan las semanas.
       onDone: [
