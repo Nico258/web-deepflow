@@ -453,15 +453,15 @@ Para saber cuánta gente juega, cuánta termina cada capítulo y dónde se deja,
 |---|---|---|
 | `novena_capitulo_iniciado` | Se quita la portada y empieza la historia | Capítulo y si es un reintento (ya lo había empezado sin salir al mapa) |
 | `novena_capitulo_completado` | Se llega al cierre | Capítulo |
-| `novena_salida` | Se deja el capítulo sin terminar | Capítulo, id del paso donde iba y cómo (volvió al mapa, cerró la pestaña o empezó de nuevo) |
+| `novena_salida` | Se deja el capítulo sin terminar | Capítulo, id del paso donde iba y cómo: `mapa` (volvió al mapa), `reinicio` (empezó de nuevo) o `fuera` (salió de la novena sin pasar por el mapa: cerró o recargó la pestaña, o se fue a otra página) |
 | `novena_error_carga` | No se pudo descargar el capítulo | Capítulo |
 | `error_js` | Un error del juego que nadie atrapó | Mensaje, página, capítulo y paso |
 
 - **Nunca** se manda texto escrito por la persona ni un identificador que una sus visitas.
 - Para quien escribe capítulos: el `id` de cada paso aparece en los reportes de dónde se deja el juego, así que conviene que diga qué pasa en él (`buscar-agua`, no `paso3`).
 - `novena_error_carga` no llega si la persona está sin conexión (Umami no reintenta el envío): cuenta los fallos con red, como un archivo que falta, no todos.
-- En el celular, cerrar la app desde el selector a veces no avisa a la página. Por eso `novena_salida` sirve para ver **dónde** se deja, no **cuántos** lo dejan.
-- Cuántas partidas se abandonan: iniciados − completados − salidas con `como: reinicio`. Las últimas se restan porque cada «Empezar de nuevo» cuenta otro iniciado, y quien reinicia sigue jugando. Por lo mismo, el porcentaje que termina es completados ÷ (iniciados − salidas con `como: reinicio`).
+- En el celular, cerrar la app desde el selector a veces no avisa a la página. Por eso `novena_salida` sirve para ver **dónde** se deja, no **cuántos** lo dejan. Además, si la persona sale de la página y vuelve con «adelante» (el navegador la guardó en caché), la partida sigue: puede tener una salida `fuera` y después otra salida o el completado.
+- Cuántas partidas se abandonan: iniciados − completados − salidas con `como: reinicio`. Las últimas se restan porque cada «Empezar de nuevo» cuenta otro iniciado, y quien reinicia sigue jugando. Por lo mismo, el porcentaje que termina es completados ÷ (iniciados − salidas con `como: reinicio`). Queda fuera un caso raro: quien reinicia y se va en el segundo que dura la portada cuenta como si siguiera jugando.
 - Son **partidas, no personas**: quien sale al mapa y vuelve a entrar, o juega de nuevo un capítulo terminado, cuenta otra vez.
 
 ## 7. Plan de trabajo

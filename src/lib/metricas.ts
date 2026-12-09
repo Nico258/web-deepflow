@@ -10,9 +10,10 @@ type Eventos = {
   novena_capitulo_completado: { cap: string };
   /**
    * Se dejó el capítulo sin terminarlo. `paso`: el id del paso del guion donde iba.
-   * `como`: volvió al mapa, cerró o recargó la pestaña, o empezó de nuevo.
+   * `como`: volvió al mapa, empezó de nuevo, o salió de la novena sin pasar por el mapa (cerró o
+   * recargó la pestaña, o se fue a otra página).
    */
-  novena_salida: { cap: string; paso: string; como: "mapa" | "cerro" | "reinicio" };
+  novena_salida: { cap: string; paso: string; como: "mapa" | "reinicio" | "fuera" };
   /** No se pudo descargar el capítulo (sin conexión, archivo que falta…). */
   novena_error_carga: { cap: string };
   /** `completados`: cuántos días lleva en total con este. */
