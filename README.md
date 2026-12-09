@@ -54,4 +54,6 @@ Para saber cuánta gente usa cada actividad y cuánta termina la novena, el siti
 - **Vercel Web Analytics** (`<Analytics />` en `src/app/layout.tsx`): visitas por página.
 - **Umami Cloud** (el `<Script>` de `layout.tsx` y `src/lib/metricas.ts`): capítulos de la novena iniciados, completados y dejados a medias (con el paso), errores de carga y de JavaScript, y días completados del reto. Solo mide en gcdeepflow.com (`data-domains`), no en las vistas previas. En `pnpm dev` ninguno de los dos se carga.
 
+Como cualquier sitio, Vercel y Umami reciben la IP y el navegador de cada visita. No guardan la IP: la usan para saber el país y armar un identificador anónimo que se renueva solo (cada día en Vercel, cada mes en Umami).
+
 Reglas para cualquier evento nuevo: **nunca** mandar texto escrito por la persona ni un identificador propio que una visitas, y agregarlo a la lista de eventos de `metricas.ts` y de la spec que corresponda. Si se agrega algo que sí trate datos personales, hay que revisar este punto (política de tratamiento de datos y autorización, con especial cuidado porque participan menores).
