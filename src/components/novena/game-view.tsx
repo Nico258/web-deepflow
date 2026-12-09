@@ -398,6 +398,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
                 className="nv-btn nv-btn--ghost nv-menu-hint-btn"
                 onClick={() => {
                   setHint({ ...hint, show: true });
+                  bus.emit("hintAsked");
                   // El botón desaparece: el foco pasa a la pista, para no perderlo.
                   requestAnimationFrame(() => document.getElementById("nv-menu-hint")?.focus());
                 }}
