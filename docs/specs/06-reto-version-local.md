@@ -12,7 +12,7 @@ Código: página en `src/app/hablo-con-dios/`, lógica en `src/hooks/use-challen
 |---|---|---|
 | Firma con nickname y token de dispositivo | Campo **Nombre** como en la cédula; si ya lo escribieron allí, aparece lleno | No hay servidor que necesite identificar a nadie |
 | Muro del grupo y río del grupo | No existen | Requieren juntar datos de varias personas |
-| Aviso de privacidad que se acepta | Nota informativa al final de la página | No se envía nada, no hay nada que aceptar |
+| Aviso de privacidad que se acepta | Nota informativa al final de la página | No se envían datos de la persona, no hay nada que aceptar |
 | Escribir era opcional | **Escribir es obligatorio**, mínimo 15 caracteres (una frase corta) | El texto es la evidencia de que hubo conversación |
 | Un día por fecha del calendario | **Guía sin fechas**: cada día se hace cuando la persona quiera, en el orden que quiera | El reto del 14 al 20 de noviembre de 2026 ya pasó; queda para repetirlo a su ritmo |
 | Río personal en una lista de niveles | Ilustración del monigote de la persona en el río («Mi progreso») | Ocupa menos espacio y se entiende de un vistazo |
@@ -48,7 +48,9 @@ Código: página en `src/app/hablo-con-dios/`, lógica en `src/hooks/use-challen
 | Ropa del monigote | `localStorage` | misma clave → `avatar` (si falta o tiene valores desconocidos, se usa la básica) |
 | Nombre de la cédula (solo lectura) | IndexedDB del pasaporte | `conexion-pasaporte` / `pasaporte-del-cielo-v1` |
 
-No se usan cookies ni se hacen peticiones con datos. La imagen se genera en el navegador y solo sale si la persona la comparte o la descarga.
+No se usan cookies ni se envían datos de la persona. La imagen se genera en el navegador y solo sale si la persona la comparte o la descarga.
+
+Lo único que sale son métricas anónimas: la visita a la página, los errores de JavaScript y un evento al completar un día (`reto_dia_completado`: qué día y cuántos lleva), para saber cómo se usa el reto. No lleva el nombre, el texto ni nada que una las visitas de una persona. Detalle en [00 §3](00-arquitectura.md), «Métricas anónimas».
 
 ## 4. Escenarios
 

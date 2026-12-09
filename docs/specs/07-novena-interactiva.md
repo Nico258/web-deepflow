@@ -16,7 +16,7 @@ Código: página en `src/app/novena/`, motor del juego y validador en `src/game/
 - **Juegas como el personaje del capítulo**, no con el monigote del reto.
 - **Tono juvenil**, con el encanto de un juego: humor ligero en los diálogos, personajes con personalidad, momentos de asombro.
 - **Sin oraciones de la novena.** Al cerrar cada capítulo aparece una cita bíblica (NTV, con el mismo aviso del resto del sitio) y una pregunta corta para pensar.
-- **Todo se guarda en el dispositivo**, igual que el pasaporte y el reto. No hay cuentas ni servidor.
+- **Todo se guarda en el dispositivo**, igual que el pasaporte y el reto. No hay cuentas ni servidor. Solo se cuentan, de forma anónima, los capítulos que se empiezan y se terminan (§6, «Métricas anónimas»).
 - **Lleva música y efectos de sonido** sacados de packs gratuitos (§5).
 
 ### Capítulos
@@ -444,6 +444,25 @@ El validador también da error si el mapa no tiene el mismo tamaño que las letr
 - `localStorage`, clave `deepflow:novena:v1`: los capítulos completados, con su fecha. Nada más: no hay nombre ni textos.
 - No se guarda el avance **dentro** de un capítulo: si se sale a la mitad, se empieza de nuevo. Con 5 minutos por capítulo no vale la pena la complejidad. Por eso salir es desde el menú de pausa, que lo avisa, y el juego se detiene mientras está abierto.
 - Si `localStorage` no está disponible (modo privado estricto), el juego funciona igual, pero no recuerda qué se completó.
+
+### Métricas anónimas
+
+Para saber cuánta gente juega, cuánta termina cada capítulo y dónde se deja, el sitio manda eventos anónimos a Umami (`src/lib/metricas.ts`). Umami no usa cookies ni `localStorage`, así que no hace falta pedir permiso. Solo mide en el dominio real, no en local ni en las vistas previas.
+
+| Evento | Cuándo | Datos |
+|---|---|---|
+| `novena_capitulo_iniciado` | Se quita la portada y empieza la historia | Capítulo |
+| `novena_capitulo_completado` | Se llega al cierre | Capítulo |
+| `novena_salida` | Se deja el capítulo sin terminar | Capítulo, id del paso donde iba y cómo: `mapa` (volvió al mapa), `reinicio` (empezó de nuevo) o `fuera` (salió de la novena sin pasar por el mapa: cerró o recargó la pestaña, o se fue a otra página) |
+| `novena_error_carga` | No se pudo cargar el capítulo (falló la descarga o algo al prepararlo) | Capítulo |
+| `error_js` | Un error del juego que nadie atrapó | Mensaje, página, capítulo y paso |
+
+- **Nunca** se manda texto escrito por la persona ni un identificador que una sus visitas.
+- Para quien escribe capítulos: el `id` de cada paso aparece en los reportes de dónde se deja el juego, así que conviene que diga qué pasa en él (`buscar-agua`, no `paso3`).
+- `novena_error_carga` no llega sin conexión (Umami no reintenta el envío).
+- `novena_salida` sirve para ver **dónde** se deja, no **cuántos**: en el celular, cerrar la app desde el selector a veces no avisa a la página, y quien vuelve con «adelante» sigue la misma partida.
+- Cuántas partidas se abandonan: iniciados − completados − salidas con `como: reinicio` (cada «Empezar de nuevo» cuenta otro iniciado, pero la persona sigue jugando). El porcentaje que termina es completados ÷ (iniciados − salidas con `como: reinicio`).
+- Son **partidas, no personas**: quien sale al mapa y vuelve a entrar, o juega de nuevo un capítulo terminado, cuenta otra vez.
 
 ## 7. Plan de trabajo
 

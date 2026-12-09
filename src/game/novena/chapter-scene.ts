@@ -723,6 +723,7 @@ export class ChapterScene extends Phaser.Scene {
       this.bus.emit("complete");
       return;
     }
+    this.bus.emit("step", step.id);
     this.showObjective();
     this.stepStartedAt = this.playMs;
     this.hintShown = false;

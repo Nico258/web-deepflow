@@ -9,6 +9,7 @@ import { challenge, days, nextRiverLevel, riverLevelFor } from "@/data/challenge
 import type { Avatar } from "@/data/avatar";
 import { useChallengeProgress, type Entry } from "@/hooks/use-challenge-progress";
 import { formatLong } from "@/lib/challenge/dates";
+import { medir } from "@/lib/metricas";
 
 // El reto es una guía: todos los días están abiertos, se hacen cuando la persona quiera y en el orden
 // que quiera, y lo guardado se puede editar siempre. Se sugiere seguir por el primer día sin completar.
@@ -85,6 +86,8 @@ export default function ChallengeApp() {
                 onDraft={(text) => c.setDraft(selected, text)}
                 onDiscard={() => c.discardDraft(selected)}
                 onSave={(text) => {
+                  // Solo la primera vez que se completa el día (editarlo después no cuenta).
+                  if (!c.isCompleted(selected)) medir("reto_dia_completado", { dia: selected, completados: c.completedCount + 1 });
                   c.save(selected, text);
                   // Se queda en el día que acaba de guardar, aunque el sugerido cambie.
                   setPicked(selected);
