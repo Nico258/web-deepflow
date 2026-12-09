@@ -6,8 +6,9 @@ import { contextoNovena, medir } from "@/lib/metricas";
 /** Como mucho tantos errores por visita, para no gastar el cupo de Umami si algo falla en bucle. */
 const MAX_ERRORES = 5;
 const MAX_LARGO = 200;
-/** Lo que va entre comillas dobles: ahí algunos mensajes citan datos (el de `JSON.parse` cita el texto que no pudo leer). */
-const CITAS = /"[^"]*"/g;
+/** De la primera comilla doble a la última: ahí algunos mensajes citan datos (el de `JSON.parse` cita el
+ * texto que no pudo leer, que a su vez puede traer comillas). */
+const CITAS = /"[\s\S]*"/;
 
 // Envía a Umami los errores de JavaScript que nadie atrapó, con la página y, en la novena, el
 // capítulo y el paso. Así nos enteramos de fallos que la gente no reporta.
