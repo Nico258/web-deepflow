@@ -5,8 +5,8 @@
 // Solo datos del sitio: qué capítulo, qué paso, qué día.
 
 type Eventos = {
-  /** Se quitó la portada y empezó la historia. `reintento`: si ya la había empezado sin salir al mapa («Empezar de nuevo» o «Jugar de nuevo»). */
-  novena_capitulo_iniciado: { cap: string; reintento: boolean };
+  /** Se quitó la portada y empezó la historia. */
+  novena_capitulo_iniciado: { cap: string };
   novena_capitulo_completado: { cap: string };
   /**
    * Se dejó el capítulo sin terminarlo. `paso`: el id del paso del guion donde iba.
@@ -14,7 +14,7 @@ type Eventos = {
    * recargó la pestaña, o se fue a otra página).
    */
   novena_salida: { cap: string; paso: string; como: "mapa" | "reinicio" | "fuera" };
-  /** No se pudo descargar el capítulo (sin conexión, archivo que falta…). */
+  /** No se pudo cargar el capítulo: falló la descarga (un archivo que falta…) o algo al prepararlo. */
   novena_error_carga: { cap: string };
   /** `completados`: cuántos días lleva en total con este. */
   reto_dia_completado: { dia: number; completados: number };

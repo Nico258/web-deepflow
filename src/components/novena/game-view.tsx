@@ -78,8 +78,6 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
     exitReason.current = "mapa";
     onExit();
   }, [onExit]);
-  /** Si la historia ya empezó alguna vez desde que se entró al capítulo (reintentar una carga fallida no cuenta). */
-  const played = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,8 +107,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
     const offs = [
       bus.on("start", () => {
         started = true;
-        medir("novena_capitulo_iniciado", { cap: info.slug, reintento: played.current });
-        played.current = true;
+        medir("novena_capitulo_iniciado", { cap: info.slug });
       }),
       bus.on("step", (id) => {
         step = id;
