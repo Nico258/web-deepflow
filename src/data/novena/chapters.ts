@@ -107,7 +107,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "Eliel",
     passage: "Lucas 2:16-20",
     summary: "Un niño envuelto en tiras de tela, acostado en un pesebre.",
+    setting: "Belén, la noche en que no cabía nadie más",
     mapAt: { x: 38, y: 89 },
+    load: () => import("./capitulos/09-establo").then((m) => m.default),
   },
   {
     number: 10,
