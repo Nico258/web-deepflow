@@ -357,6 +357,7 @@ Así se arman todos los capítulos. **Primero todo funcional, con cuadros de col
 **Citas bíblicas**
 
 - Las palabras de la Biblia que dicen los personajes y el versículo del cierre van **tal cual en la NTV**, con la referencia exacta. Se copian del texto oficial; **nunca se citan de memoria ni se inventan**. Si no se tiene el texto a mano, se deja anotado en el PR para revisarlo.
+- **Excepción en los diálogos:** si la NTV trae rayas o incisos que en la caja del juego se leen mal («el Salvador—sí, el Mesías, el Señor—ha nacido»), el personaje puede decirlo con palabras más sencillas, **sin cambiar el sentido ni agregar ni quitar nada importante** («¡Hoy ha nacido en Belén, la ciudad de David, el Salvador, el Mesías, el Señor!»). El versículo del cierre sí va tal cual, porque se muestra como cita con su referencia: se elige uno que se lea bien. Lo que dice el narrador de la Biblia («—dijo—», «pero el ángel los tranquilizó») no va en la boca del personaje.
 - El cierre (`ending`) tiene el versículo, la referencia y **una pregunta corta** para pensar, que conecte la historia con la vida de quien juega.
 
 **Lo que todavía no existe en el motor**
