@@ -36,6 +36,8 @@ Código: página en `src/app/novena/`, motor del juego y validador en `src/game/
 
 El capítulo ★ entra, pero **con prioridad baja y al final**.
 
+Al 9 de diciembre se pueden jugar los capítulos 1, 2, 3, 8 y 9. Faltan del 4 al 7 y el ★.
+
 ### Abierto
 
 - El nombre definitivo del juego.
@@ -326,12 +328,13 @@ Para un momento jugable nuevo (cargar el burro, tocar puertas…), primero hay q
 
 ### Escribir un capítulo nuevo (el estándar)
 
-Así se arman los capítulos 1 a 7, 9 y ★ mientras el capítulo 8 se sigue puliendo. **Primero todo funcional, con cuadros de colores; el arte se agrega y se adapta después** (§5), sin tocar los guiones.
+Así se arman todos los capítulos. **Primero todo funcional, con cuadros de colores; el arte se agrega y se adapta después** (§5), sin tocar los guiones.
 
 **Cómo trabajar**
 
 - Una rama y un PR por capítulo, desde `main` (por ejemplo `feature/novena-cap-2`). El PR toca solo `src/data/novena/capitulos/NN-nombre.ts` y, en `chapters.ts`, el `load` y la frase de la portada (`setting`).
-- Se parte de `_plantilla.ts` (con un ejemplo de cada pieza, que se juega en `/novena?cap=plantilla`) y se mira `08-pastores.ts` como capítulo completo.
+- Se parte de `_plantilla.ts` (con un ejemplo de cada pieza, que se juega en `/novena?cap=plantilla`) y se miran los capítulos ya escritos como ejemplos completos (`01-templo.ts`, `02-anunciacion.ts`, `03-visitacion.ts`, `08-pastores.ts` y `09-establo.ts`).
+- Si el capítulo continúa a otro (los mismos personajes, el mismo lugar), se mantienen los nombres, los colores y lo que ya se contó. Por ejemplo, en el 9 la posadera es quien les deja el establo a María y José, así que el 7 tiene que calzar con eso.
 - Si un momento jugable no se puede armar con las metas y acciones que existen, **no se fuerza el motor dentro del capítulo**: se arma una versión simple con lo que hay y se pide la pieza nueva aparte, para que la agregue quien lleva el motor y quede para todos.
 - Antes de pedir revisión: el validador sin errores en la consola y `pnpm test:novena` pasando.
 
@@ -471,17 +474,18 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 | Fase | Fecha objetivo | Qué sale |
 |---|---|---|
 | 1. Prototipo | ~1 de dic | Motor, mapa de capítulos y **capítulo 8 completo con cuadros de colores**. Lista de piezas de arte. *(hecho)* |
-| 2. Molde | ~4 de dic | Probar el capítulo 8 en celulares reales, ajustar controles y ritmo, y elegir el pack base de arte |
-| 3. Capítulos | ~5 al 12 de dic | Capítulos 1 a 7 y 9 con cuadros de colores, entre dos personas, siguiendo el estándar de §3. Diseño en paralelo |
-| 4. Arte y sonido | ~8 al 14 de dic | Integrar los sprites, el mapa general, la música y los efectos |
-| 5. Lanzamiento | 15 de dic | Tarjeta en la página principal y pruebas finales |
+| 2. Molde | ~4 de dic | Ajustar controles y ritmo del capítulo 8 y elegir el arte. *(hecho)* |
+| 3. Capítulos | ~5 al 12 de dic | Capítulos 1 a 7 y 9 con cuadros de colores, entre dos personas, siguiendo el estándar de §3. *(1, 2, 3 y 9 hechos; faltan del 4 al 7)* |
+| 4. Pulir | Mientras salen los capítulos | Que todos funcionen bien y sin errores, probándolos también en celulares reales |
+| 5. Arte y sonido | Al final | Integrar los sprites, el mapa general, la música y los efectos |
+| 6. Lanzamiento | 15 de dic | Tarjeta en la página principal (cuando estén todos los capítulos) y pruebas finales |
 | Después | Antes del 6 de ene | Capítulo ★ |
 
-**Primero funcional, después el arte.** Los capítulos se escriben y se prueban con cuadros de colores. El arte entra después sin cambiar los guiones: los mapas ya se dibujan con Tiled (§4) y solo falta reemplazar los mapas de bloques de colores por los del diseño; los personajes esperan su capa de sprites. Mientras tanto, el capítulo 8 se sigue puliendo como molde y el motor suma piezas en etapas pequeñas:
+**Primero funcional, después el arte y el sonido.** Los capítulos se escriben, se prueban y se pulen con cuadros de colores; el arte y el sonido entran al final. El arte entra después sin cambiar los guiones: los mapas ya se dibujan con Tiled (§4) y solo falta reemplazar los mapas de bloques de colores por los del diseño; los personajes esperan su capa de sprites. Mientras tanto, el capítulo 8 se sigue puliendo como molde y el motor suma piezas en etapas pequeñas:
 
 1. Indicadores: «!» sobre quien tiene algo que decir, marca del destino al tocar, menú de pausa y pistas (`hint`) por paso. *(hecho)*
 2. Diálogos más accesibles (lector de pantalla, menos movimiento) y con pausas en la puntuación. *(hecho)*
-3. Escena de los ángeles del capítulo 8: acercar la cámara y luz.
+3. Escena de los ángeles del capítulo 8: la cámara se acerca al ángel y se aleja para mostrar la multitud, y la luz sube de a poco. *(hecho)*
 4. Motor: banderas, diálogos según banderas, elecciones, objetos, personajes que caminan o acompañan, acercar la cámara y varios mapas. *(hecho)* Después: personajes con vida (pasear, rutinas, animales y huir). *(hecho)*
 5. Arte: mapas de Tiled (con bloques de colores mientras no hay arte), precarga y portada del capítulo. *(hecho)* Después: sprites de personajes y su manifiesto.
 6. Sonido: música por momento y botón para silenciar.
@@ -490,10 +494,9 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 
 ## 8. Pendientes
 
-- Probar el capítulo 8 en iPhone y Android: comodidad de tocar para caminar, tamaño del texto y duración real.
-- Tarjeta de la actividad en la página principal (cuando haya al menos 3 capítulos jugables).
-- Guion de los capítulos 1 a 7, 9 y ★: diálogos y pasos, siguiendo el estándar de §3.
-- Revisar contra el texto oficial de la NTV las citas del capítulo 8 (Lucas 2:10-12 en el anuncio, Lucas 2:14 en el canto y el versículo del cierre).
+- Guion de los capítulos 4 a 7 y ★: diálogos y pasos, siguiendo el estándar de §3. El 7 tiene que calzar con el 9 (la posadera les deja el establo).
+- Probar todos los capítulos en iPhone y Android: comodidad de tocar para caminar, tamaño del texto, duración real y que no vaya lento en un celular de gama baja.
+- Tarjeta de la actividad en la página principal, cuando estén todos los capítulos (cerca del lanzamiento).
 - Botón para silenciar el sonido, cuando haya sonido.
 - Subir a la carpeta compartida el material de partida del mapa del capítulo 8 (`docs/novena/diseno/`: `01-tiles/greybox.png` y `09-mapas/cap08-campos/cap08-campos.tmx`).
 - Carga, etapas siguientes: caché largo para `public/novena/` (archivos con versión en el nombre y cabeceras en `next.config.ts`), atlas de sprites por capítulo, aviso de peso en el validador y sonido comprimido que se carga por capítulo. Después, medir en celulares reales (tiempo hasta el primer diálogo, FPS al arrear ovejas, kB descargados).
