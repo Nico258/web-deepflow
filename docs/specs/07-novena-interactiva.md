@@ -495,7 +495,7 @@ El primer capítulo (el 8) queda como **molde**: quien lleva el motor lo pule y 
 - Guion de los capítulos 1 a 7, 9 y ★: diálogos y pasos, siguiendo el estándar de §3.
 - Revisar contra el texto oficial de la NTV las citas del capítulo 8 (Lucas 2:10-12 en el anuncio, Lucas 2:14 en el canto y el versículo del cierre).
 - Botón para silenciar el sonido, cuando haya sonido.
-- Subir a la carpeta compartida el material de partida de los mapas de los capítulos 2 y 8 (`docs/novena/diseno/`: `01-tiles/greybox.png` y, por mapa, `09-mapas/<art>/` con el `.tmx` y `plano.png`).
+- Subir a la carpeta compartida el material de partida de los mapas de los capítulos 1, 2, 3 y 8 (`docs/novena/diseno/`: `01-tiles/greybox.png` y, por mapa, `09-mapas/<art>/` con el `.tmx` y `plano.png`).
 - Carga, etapas siguientes: caché largo para `public/novena/` (archivos con versión en el nombre y cabeceras en `next.config.ts`), atlas de sprites por capítulo, aviso de peso en el validador y sonido comprimido que se carga por capítulo. Después, medir en celulares reales (tiempo hasta el primer diálogo, FPS al arrear ovejas, kB descargados).
 
 ## 9. Fuera de alcance por ahora
