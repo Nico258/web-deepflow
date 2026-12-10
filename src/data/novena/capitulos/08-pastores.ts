@@ -4,6 +4,9 @@ import type { Chapter } from "@/game/novena/types";
 // Es el capítulo de ejemplo: úsalo como molde para los demás (ver _plantilla.ts y la spec 07 §3).
 //
 // Las palabras del ángel y de los ángeles son de la Nueva Traducción Viviente (NTV).
+// Cotejadas con la NTV de Bible Gateway el 9 de diciembre de 2026: Lucas 2:10-12 (anuncio), 2:14
+// (gloria) y 2:10-11 (cierre). Los diálogos dejan fuera lo que cuenta el narrador («pero el ángel
+// los tranquilizó»).
 
 const chapter: Chapter = {
   map: {
@@ -196,7 +199,7 @@ const chapter: Chapter = {
       { who: "narrator", text: "De repente, la noche se llena de luz." },
       { who: "player", text: "¿Qué… qué es eso?" },
       { who: "angel", text: "No tengan miedo. Les traigo buenas noticias que darán gran alegría a toda la gente." },
-      { who: "angel", text: "¡El Salvador —sí, el Mesías, el Señor— ha nacido hoy en Belén, la ciudad de David!" },
+      { who: "angel", text: "¡El Salvador—sí, el Mesías, el Señor—ha nacido hoy en Belén, la ciudad de David!" },
       { who: "angel", text: "Y lo reconocerán por la siguiente señal: encontrarán a un niño envuelto en tiras de tela, acostado en un pesebre." },
     ],
     gloria: [
@@ -219,7 +222,7 @@ const chapter: Chapter = {
 
   ending: {
     verse:
-      "«No tengan miedo —dijo—. Les traigo buenas noticias que darán gran alegría a toda la gente. ¡El Salvador —sí, el Mesías, el Señor— ha nacido hoy en Belén, la ciudad de David!»",
+      "«No tengan miedo—dijo—. Les traigo buenas noticias que darán gran alegría a toda la gente. ¡El Salvador—sí, el Mesías, el Señor—ha nacido hoy en Belén, la ciudad de David!»",
     reference: "Lucas 2:10-11",
     reflection:
       "Dios le dio la mejor noticia de la historia primero a unos pastores a los que muchos despreciaban. ¿En qué parte de tu vida te cuesta creer que Dios quiere encontrarte?",
