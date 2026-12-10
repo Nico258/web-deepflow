@@ -45,4 +45,15 @@ La interfaz y la lógica están separadas por responsabilidad para que el sitio 
 
 ## Privacidad
 
-Todo se guarda solo en el navegador del dispositivo (IndexedDB). La app no usa cookies, analítica, anuncios ni servicios de terceros en tiempo de ejecución (las tipografías se descargan al compilar y se sirven desde el mismo sitio), y no envía nombre, foto ni sellos a ningún servidor. Los datos solo salen del dispositivo cuando la persona descarga o comparte la imagen. Al final de la página hay un aviso breve que lo explica. Si en el futuro se añade sincronización, experiencias compartidas o analítica, hay que revisar este punto (política de tratamiento de datos y autorización, con especial cuidado si participan menores).
+Todo se guarda solo en el navegador del dispositivo (IndexedDB y `localStorage`). La app no usa cookies ni anuncios (las tipografías se descargan al compilar y se sirven desde el mismo sitio), y no envía nombre, foto, sellos ni lo que se escribe a ningún servidor. Esos datos solo salen del dispositivo cuando la persona descarga o comparte la imagen. Al final de cada actividad hay un aviso breve que lo explica.
+
+### Métricas anónimas
+
+Para saber cuánta gente usa cada actividad y cuánta termina la novena, el sitio manda métricas **anónimas y sin cookies**, por eso no hace falta banner de consentimiento:
+
+- **Vercel Web Analytics** (`<Analytics />` en `src/app/layout.tsx`): visitas por página.
+- **Umami Cloud** (el `<Script>` de `layout.tsx` y `src/lib/metricas.ts`): capítulos de la novena iniciados, completados y dejados a medias (con el paso), errores de carga y de JavaScript, y días completados del reto. Solo mide en gcdeepflow.com (`data-domains`), no en las vistas previas. En `pnpm dev` ninguno de los dos se carga.
+
+Como cualquier sitio, Vercel y Umami reciben la IP y el navegador de cada visita. No guardan la IP: la usan para saber el país y armar un identificador anónimo que se renueva solo (cada día en Vercel, cada mes en Umami). Así nada de lo que se mide permite saber quién es la persona: no son datos personales, y por eso no importa la edad de quien juegue (el sitio también se comparte fuera del grupo, y puede haber menores) ni hace falta autorización ni política de tratamiento de datos.
+
+Reglas para cualquier evento nuevo: **nunca** mandar texto escrito por la persona ni un identificador propio que una visitas, y agregarlo a la lista de eventos de `metricas.ts` y de la spec que corresponda. Si algún día se guarda o se envía algo que identifique a una persona, esto cambia: hace falta política de tratamiento de datos y autorización, la de los padres en el caso de los menores.

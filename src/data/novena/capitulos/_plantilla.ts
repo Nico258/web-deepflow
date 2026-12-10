@@ -121,7 +121,7 @@ const chapter: Chapter = {
     {
       id: "hablar",
       objective: "Habla con el vecino",
-      // Pista: se ve desde el menú, y sola si el paso tarda más de un minuto.
+      // Pista: se ve desde el menú, y sola si el paso lleva más de un minuto de juego (los diálogos no cuentan).
       hint: "El vecino está arriba, cerca de la mesa. Tócalo para ir a hablarle.",
       goal: { type: "talk", actor: "vecino" },
       // Desde aquí el vecino te acompaña: camina detrás, también dentro de la casa.
@@ -132,7 +132,11 @@ const chapter: Chapter = {
     {
       id: "saludar",
       objective: "Saluda a la vecina y recoge la canasta en la casa ({n}/{total})",
-      hint: "La vecina está abajo, al centro. A la casa se entra por la puerta del muro de arriba.",
+      // Este paso se juega afuera y en la casa: una pista por mapa. Al cambiar de mapa, cambia.
+      hint: {
+        main: "La vecina está abajo, al centro. A la casa se entra por la puerta del muro de arriba.",
+        casa: "La canasta está arriba a la derecha. La vecina está afuera, abajo al centro.",
+      },
       goal: { type: "flags", all: ["saludo-vecina", "tiene-canasta"] },
     },
     {

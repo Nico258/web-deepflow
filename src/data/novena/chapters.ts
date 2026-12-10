@@ -19,7 +19,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "Zacarías",
     passage: "Lucas 1:5-25",
     summary: "Un sacerdote anciano entra a ofrecer el incienso y sale sin poder hablar.",
+    setting: "Jerusalén, a la hora en que sube el incienso",
     mapAt: { x: 52, y: 64 },
+    load: () => import("./capitulos/01-templo").then((m) => m.default),
   },
   {
     number: 2,
@@ -41,7 +43,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "María",
     passage: "Lucas 1:39-80",
     summary: "Un viaje por las montañas para visitar a Elisabet, y un niño que se llamará Juan.",
+    setting: "Las montañas de Judea, donde todo queda de subida",
     mapAt: { x: 30, y: 70 },
+    load: () => import("./capitulos/03-visitacion").then((m) => m.default),
   },
   {
     number: 4,

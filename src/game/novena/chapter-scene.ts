@@ -29,8 +29,10 @@ const WANDER_RADIUS = 2;
 const HOLD_MS = 220;
 /** Tras cerrar un diálogo o una ventana, cuánto se ignoran los toques y teclas (el mismo toque no camina). */
 const FREED_MS = 250;
-/** Cuánto tiempo en un paso sin cumplirlo hasta que su pista (`hint`) aparece sola. */
+/** Cuánto tiempo de juego (`playMs`) en un paso sin cumplirlo hasta que su pista (`hint`) aparece sola. */
 const HINT_AFTER_MS = 60_000;
+/** Lo más que suma un cuadro al tiempo de juego (ver `playMs`). */
+const MAX_PLAY_DELTA_MS = 250;
 /** Cada cuánto se revisa quién pasea, sigue su rutina o huye (ver `wander`, `routine` y `flee`). */
 const AMBIENT_TICK_MS = 100;
 /** Cuánto tarda cada paso al pasear o en una rutina, si el personaje no dice otra cosa (`pace`). */
@@ -221,7 +223,13 @@ export class ChapterScene extends Phaser.Scene {
   private topInset = 0;
   /** Lo último que se avisó de lo que lleva el jugador, para no repetir. */
   private itemsKey = "";
-  /** Cuándo empezó el paso actual y si ya se mostró su pista sola. */
+  /**
+   * Tiempo de juego, en ms: solo corre mientras el jugador puede moverse. No cuenta diálogos, escenas
+   * ni el menú de pausa (con la escena en pausa, `update` no corre). Con este reloj se mide cuándo sale
+   * la pista sola y cuándo empieza la ayuda de las ovejas.
+   */
+  private playMs = 0;
+  /** En qué `playMs` empezó el paso actual y si ya se mostró su pista sola. */
   private stepStartedAt = 0;
   private hintShown = false;
   /** El «!» de cada personaje que hace avanzar el paso (ver refreshAlerts). */
@@ -318,19 +326,19 @@ export class ChapterScene extends Phaser.Scene {
     this.setupInput();
 
     // React pausa el juego mientras hay una ventana abierta (por ejemplo, «¿Salir del capítulo?»).
-    let pausedAt = 0;
     const offPause = this.bus.on("pause", (paused) => {
-      if (paused) {
-        pausedAt = performance.now();
-        return this.scene.pause();
-      }
+      if (paused) return this.scene.pause();
       this.scene.resume();
       this.idleSince = this.time.now;
-      // El tiempo con el menú abierto no cuenta para que aparezca la pista sola.
-      if (pausedAt) this.stepStartedAt += performance.now() - pausedAt;
-      pausedAt = 0;
     });
     this.events.once(Phaser.Scenes.Events.DESTROY, offPause);
+    // Si la pidió desde el menú, queda a la vista como si hubiera salido sola.
+    const offHintAsked = this.bus.on("hintAsked", () => {
+      if (this.done) return;
+      this.hintShown = true;
+      this.emitHint();
+    });
+    this.events.once(Phaser.Scenes.Events.DESTROY, offHintAsked);
     // La barra y el objetivo de arriba tapan el mapa: la cámara deja ese espacio libre. React pudo
     // avisarlo antes de que la escena existiera: se toma el último valor.
     this.topInset = this.bus.last("hudInset") ?? 0;
@@ -460,6 +468,19 @@ export class ChapterScene extends Phaser.Scene {
     });
     this.enterMap();
     this.cameras.main.startFollow(this.player, true, 0.2, 0.2);
+    // La pista puede ser otra en este mapa (ver `Step.hint`).
+    if (!this.done) this.emitHint();
+  }
+
+  /** La pista del paso actual para el mapa donde está el jugador, si tiene. */
+  private currentHint(): string | null {
+    const hint = this.step?.hint;
+    if (!hint) return null;
+    return typeof hint === "string" ? hint : (hint[this.mapId] ?? null);
+  }
+
+  private emitHint() {
+    this.bus.emit("hint", { text: this.currentHint(), show: this.hintShown });
   }
 
   /** Cambia de mapa con un fundido a oscuro (si la pantalla ya está a oscuras por `fade`, sin fundido). */
@@ -541,15 +562,18 @@ export class ChapterScene extends Phaser.Scene {
 
   // ───────── Bucle ─────────
 
-  update() {
+  update(_time: number, delta: number) {
+    // Tope por cuadro: si el navegador se trabó o la pestaña estuvo oculta, no se suma ese salto.
+    if (!this.busy && !this.done) this.playMs += Math.min(delta, MAX_PLAY_DELTA_MS);
     this.views.get(this.mapId)?.update(this.time.now);
     this.updateSheepArrows();
     this.updateGoalArrows();
     this.placeAlerts();
     this.placeBubbles();
-    if (!this.hintShown && this.step?.hint && !this.done && this.time.now - this.stepStartedAt >= HINT_AFTER_MS) {
+    // Si en este mapa el paso no tiene pista, espera: sale apenas se entre a uno que sí tenga.
+    if (!this.hintShown && !this.done && this.playMs - this.stepStartedAt >= HINT_AFTER_MS && this.currentHint()) {
       this.hintShown = true;
-      this.bus.emit("hint", { text: this.step.hint, show: true });
+      this.emitHint();
     }
     if (this.busy || this.moving) return;
     const k = this.keys;
@@ -699,13 +723,14 @@ export class ChapterScene extends Phaser.Scene {
       this.bus.emit("complete");
       return;
     }
+    this.bus.emit("step", step.id);
     this.showObjective();
-    this.stepStartedAt = this.time.now;
+    this.stepStartedAt = this.playMs;
     this.hintShown = false;
-    this.bus.emit("hint", { text: step.hint ?? null, show: false });
+    this.emitHint();
     this.refreshAlerts();
     if (step.goal.type === "herd") {
-      this.herdStartedAt = this.time.now;
+      this.herdStartedAt = this.playMs;
       this.herdHelpAnnounced = false;
     }
     if (step.onStart) await this.run(step.onStart);
@@ -1038,7 +1063,7 @@ export class ChapterScene extends Phaser.Scene {
   private herdHelp(herd: HerdConfig) {
     const after = herd.helpAfterMs ?? HERD_DEFAULTS.helpAfterMs;
     if (after <= 0) return 0;
-    const elapsed = this.time.now - this.herdStartedAt - after;
+    const elapsed = this.playMs - this.herdStartedAt - after;
     if (elapsed < 0) return 0;
     const ramp = herd.helpRampMs ?? HERD_DEFAULTS.helpRampMs;
     return ramp <= 0 ? 1 : Math.min(1, elapsed / ramp);

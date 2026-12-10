@@ -24,6 +24,8 @@ type Events = {
   dialogDone: number | null;
   /** Objetivo visible arriba; null lo oculta. */
   objective: string | null;
+  /** Empezó un paso del guion (su id). Lo usan las métricas para saber dónde se deja un capítulo. */
+  step: string;
   /** El capítulo terminó. */
   complete: void;
   /** React pide pausar (true) o seguir (false) mientras muestra una ventana encima del juego. */
@@ -35,6 +37,8 @@ type Events = {
    * (pasó un rato sin cumplir el paso); si no, solo se ve desde el menú.
    */
   hint: { text: string | null; show: boolean };
+  /** React avisa que la persona pidió la pista desde el menú: desde ahí se muestra, también al cambiar de mapa. */
+  hintAsked: void;
   /**
    * React avisa cuánto ocupa arriba la interfaz (barra y objetivo), en píxeles de pantalla.
    * El juego no deja que el jugador ni el borde del mapa queden debajo.

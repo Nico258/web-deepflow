@@ -225,7 +225,10 @@ const chapter: Chapter = {
     {
       id: "miriam",
       objective: "Ve a ver a Miriam, junto a su huerto",
-      hint: "Sal por la puerta de abajo. El huerto de Miriam está al sur de la calle, cerca de su casa.",
+      hint: {
+        main: "Sal por la puerta de abajo. El huerto de Miriam está al sur de la calle, cerca de su casa.",
+        barrio: "El huerto de Miriam está al sur de la calle, cerca de su casa.",
+      },
       goal: { type: "talk", actor: "miriam" },
     },
     {

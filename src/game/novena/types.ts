@@ -97,9 +97,14 @@ export type Step = {
   objective?: string;
   /**
    * Pista para quien se traba: qué hacer o dónde buscar, sin resolverlo del todo. Se puede ver
-   * desde el menú de pausa, y aparece sola debajo del objetivo si el paso tarda más de un minuto.
+   * desde el menú de pausa, y aparece sola debajo del objetivo si el paso lleva más de un minuto de
+   * juego sin cumplirse (los diálogos, las escenas y la pausa no cuentan).
+   *
+   * Si el paso se juega en más de un mapa (por ejemplo, hay que entrar a una casa), puede ir una pista
+   * por mapa, por id (el principal es "main"): al cambiar de mapa cambia el texto. En un mapa sin pista,
+   * no se ve ninguna.
    */
-  hint?: string;
+  hint?: string | Record<string, string>;
   goal: Goal;
   onStart?: Action[];
   onDone?: Action[];
@@ -202,7 +207,8 @@ export type HerdConfig = {
    */
   homing?: number;
   /**
-   * Ayuda para que nadie se quede trabado. Pasado este tiempo en el paso `herd`, la tendencia a huir
+   * Ayuda para que nadie se quede trabado. Pasado este tiempo de juego en el paso `herd` (los diálogos
+   * y la pausa no cuentan), la tendencia a huir
    * hacia el corral empieza a crecer. Solo actúa cuando el jugador se acerca a una oveja: ninguna vuelve
    * sola. En milisegundos; 0 la desactiva. Por defecto 45000 (45 s).
    */

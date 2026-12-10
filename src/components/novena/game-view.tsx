@@ -9,6 +9,7 @@ import { prefersReducedMotion } from "@/game/novena/motion";
 import { loadChapter, loadChapterArt, loadEngine } from "@/game/novena/preload";
 import type { Chapter, ChapterInfo } from "@/game/novena/types";
 import { chapterLabel } from "@/data/novena/chapters";
+import { contextoNovena, medir } from "@/lib/metricas";
 
 type Props = {
   info: ChapterInfo;
@@ -70,14 +71,48 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
   useEffect(() => {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
+  /** Por qué se deja la partida, para las métricas: lo ponen «Empezar de nuevo» y volver al mapa. Si al
+   * desmontar no hay nada, se salió de la novena sin pasar por el mapa (por ejemplo, con «atrás»). */
+  const exitReason = useRef<"mapa" | "reinicio" | null>(null);
+  const exit = useCallback(() => {
+    exitReason.current = "mapa";
+    onExit();
+  }, [onExit]);
 
   useEffect(() => {
     let cancelled = false;
     let stop: (() => void) | undefined;
     let dialogs = 0;
     const shownAt = performance.now();
-    const fail = () => !cancelled && setLoadFailed(true);
+    // Desde ya, para que `error_js` diga el capítulo aunque falle antes de empezar la historia.
+    contextoNovena.cap = info.slug;
+    // Para las métricas: si empezó la historia, si terminó y en qué paso va.
+    let started = false;
+    let done = false;
+    let step = "";
+    let failReported = false;
+    const leave = (como: "mapa" | "reinicio" | "fuera") => {
+      if (started && !done) medir("novena_salida", { cap: info.slug, paso: step, como });
+    };
+    // `pagehide` también llega al guardar la página en el caché de atrás/adelante: si la persona vuelve,
+    // la partida sigue y su salida posterior también se mide.
+    const onPageHide = () => leave("fuera");
+    window.addEventListener("pagehide", onPageHide);
+    const fail = () => {
+      if (cancelled) return;
+      setLoadFailed(true);
+      if (!failReported) medir("novena_error_carga", { cap: info.slug });
+      failReported = true;
+    };
     const offs = [
+      bus.on("start", () => {
+        started = true;
+        medir("novena_capitulo_iniciado", { cap: info.slug });
+      }),
+      bus.on("step", (id) => {
+        step = id;
+        contextoNovena.paso = id;
+      }),
       // Primero el motor y el guion (hasta la mitad de la barra) y después las imágenes de los mapas.
       bus.on("loadProgress", (p) => setProgress(0.5 + p * 0.45)),
       bus.on("loadError", fail),
@@ -98,6 +133,8 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
       bus.on("items", setItems),
       bus.on("hint", setHint),
       bus.on("complete", () => {
+        if (!done) medir("novena_capitulo_completado", { cap: info.slug });
+        done = true;
         setFinished(true);
         onCompleteRef.current(info.slug);
       }),
@@ -131,6 +168,11 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
     })();
     return () => {
       cancelled = true;
+      leave(exitReason.current ?? "fuera");
+      exitReason.current = null;
+      window.removeEventListener("pagehide", onPageHide);
+      delete contextoNovena.cap;
+      delete contextoNovena.paso;
       offs.forEach((off) => off());
       stop?.();
       // La escena anterior puede tener promesas esperando (un diálogo abierto al «Empezar de nuevo»):
@@ -208,13 +250,13 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
   // y esto no llega a pasar.
   useEffect(() => {
     backRef.current = () => {
-      if (finished || phase !== "playing") onExit();
+      if (finished || phase !== "playing") exit();
       else setMenuOpen((open) => !open);
     };
     return () => {
       backRef.current = null;
     };
-  }, [backRef, finished, phase, onExit]);
+  }, [backRef, finished, phase, exit]);
 
   // Escape abre el menú (dentro del menú, Escape lo cierra: eso lo hace el <dialog>).
   useEffect(() => {
@@ -240,7 +282,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
 
       <div className="nv-hud" ref={hudRef}>
         {finished ? (
-          <button type="button" className="nv-btn nv-btn--small" onClick={onExit}>
+          <button type="button" className="nv-btn nv-btn--small" onClick={exit}>
             <ArrowLeft size={16} weight="bold" aria-hidden="true" /> Mapa
           </button>
         ) : (
@@ -314,7 +356,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
                 <button type="button" className="nv-btn nv-btn--primary" onClick={() => setRound((r) => r + 1)}>
                   <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" /> Reintentar
                 </button>
-                <button type="button" className="nv-btn" onClick={onExit}>
+                <button type="button" className="nv-btn" onClick={exit}>
                   <ArrowLeft size={16} weight="bold" aria-hidden="true" /> Volver al mapa
                 </button>
               </div>
@@ -353,6 +395,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
                 className="nv-btn nv-btn--ghost nv-menu-hint-btn"
                 onClick={() => {
                   setHint({ ...hint, show: true });
+                  bus.emit("hintAsked");
                   // El botón desaparece: el foco pasa a la pista, para no perderlo.
                   requestAnimationFrame(() => document.getElementById("nv-menu-hint")?.focus());
                 }}
@@ -369,12 +412,13 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
               className="nv-btn"
               onClick={() => {
                 setMenuOpen(false);
+                exitReason.current = "reinicio";
                 setRound((r) => r + 1);
               }}
             >
               <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" /> Empezar de nuevo
             </button>
-            <button type="button" className="nv-btn" onClick={onExit}>
+            <button type="button" className="nv-btn" onClick={exit}>
               <ArrowLeft size={16} weight="bold" aria-hidden="true" /> Salir al mapa
             </button>
           </div>
@@ -384,7 +428,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
 
       {finished && chapter && (
         // Solo se cierra con sus botones; Escape o «atrás» vuelven al mapa.
-        <Modal className="nv-modal nv-ending" aria-labelledby="nv-ending-title" dismissible={false} onClose={onExit}>
+        <Modal className="nv-modal nv-ending" aria-labelledby="nv-ending-title" dismissible={false} onClose={exit}>
             <p className="nv-kicker">{chapterLabel(info)} completado</p>
             <h2 id="nv-ending-title">{info.title}</h2>
             <blockquote>
@@ -405,7 +449,7 @@ export function GameView({ info, startAt, next, onExit, onComplete, onPlay, back
                     {chapterLabel(next)}: {next.title} · Próximamente
                   </span>
                 ))}
-              <button type="button" className="nv-btn" onClick={onExit} data-autofocus={next?.load ? undefined : true}>
+              <button type="button" className="nv-btn" onClick={exit} data-autofocus={next?.load ? undefined : true}>
                 Volver al mapa
               </button>
               <button type="button" className="nv-btn nv-btn--ghost" onClick={() => setRound((r) => r + 1)}>

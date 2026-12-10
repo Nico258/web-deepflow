@@ -3,17 +3,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultAvatar, parseAvatar, type Avatar } from "@/data/avatar";
 import { readPassportName } from "@/hooks/use-passport-storage";
-import { bogotaToday, daysBetween } from "@/lib/challenge/dates";
+import { bogotaToday } from "@/lib/challenge/dates";
 
 // Todo el reto vive en este dispositivo, como el Pasaporte del Cielo: los días
-// completados, lo que escribió cada día y el nombre. No se envía nada a ningún servidor.
+// completados, lo que escribió cada día y el nombre. A ningún servidor se envía nada de eso: solo
+// un evento anónimo al completar un día (qué día y cuántos lleva, lib/metricas.ts).
+// Es una guía, sin fechas: cada día se hace (y se edita) cuando la persona quiera, en el orden que quiera.
 
+// completedOn es "YYYY-MM-DD", o "" si lo guardado tenía una fecha dañada (el texto se conserva).
 export type Entry = { completedOn: string; text: string };
 
 type Saved = {
   // null mientras la persona no lo haya escrito aquí: entonces se muestra el del pasaporte.
   name: string | null;
-  // Día del reto → lo que guardó al completarlo. Se puede cambiar solo durante ese mismo día.
+  // Día del reto → lo que guardó y la fecha en que lo completó por primera vez.
   entries: Record<number, Entry>;
   // Día del reto → lo que va escribiendo antes de guardar.
   drafts: Record<number, string>;
@@ -21,14 +24,14 @@ type Saved = {
   avatar: Avatar;
 };
 
-export type ChallengeStatus = "not_started" | "in_progress" | "finished";
-
 const empty: Saved = { name: null, entries: {}, drafts: {}, avatar: defaultAvatar };
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
+const isValidDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+
 // Lee lo guardado descartando lo que no tenga la forma esperada (datos dañados o editados a mano).
-function parse(raw: string | null): Saved {
+export function parseChallenge(raw: string | null): Saved {
   if (!raw) return empty;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -37,7 +40,7 @@ function parse(raw: string | null): Saved {
     if (isObject(parsed.entries)) {
       for (const [day, e] of Object.entries(parsed.entries)) {
         if (isObject(e) && typeof e.completedOn === "string" && typeof e.text === "string") {
-          entries[Number(day)] = { completedOn: e.completedOn, text: e.text };
+          entries[Number(day)] = { completedOn: isValidDate(e.completedOn) ? e.completedOn : "", text: e.text };
         }
       }
     }
@@ -68,17 +71,17 @@ function readRaw(key: string) {
 const passportNameOrEmpty = () =>
   Promise.race([readPassportName(), new Promise<string>((resolve) => setTimeout(() => resolve(""), 1500))]);
 
-export function useChallengeProgress({ slug, startsOn, totalDays }: { slug: string; startsOn: string; totalDays: number }) {
-  const key = `deepflow:reto:${slug}:v3`;
+/** Clave de localStorage de un reto. */
+export const challengeKey = (slug: string) => `deepflow:reto:${slug}:v3`;
+
+export function useChallengeProgress({ slug, totalDays }: { slug: string; totalDays: number }) {
+  const key = challengeKey(slug);
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<Saved>(empty);
   const [passportName, setPassportName] = useState("");
-  const [today, setToday] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   // Último valor escrito o leído de localStorage, para no reescribir lo mismo entre pestañas.
   const lastRaw = useRef<string | null>(null);
-
-  const refresh = useCallback(() => setToday(bogotaToday()), []);
 
   // Se carga después de leer el nombre del pasaporte para no mostrar el campo vacío un instante.
   useEffect(() => {
@@ -88,8 +91,7 @@ export function useChallengeProgress({ slug, startsOn, totalDays }: { slug: stri
       const raw = readRaw(key);
       lastRaw.current = raw;
       setPassportName(n);
-      setData(parse(raw));
-      setToday(bogotaToday());
+      setData(parseChallenge(raw));
       setReady(true);
     });
     return () => {
@@ -97,27 +99,12 @@ export function useChallengeProgress({ slug, startsOn, totalDays }: { slug: stri
     };
   }, [key]);
 
-  // A medianoche cambia el día: se revisa al volver a la pestaña y cada minuto.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setInterval(refresh, 60_000);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.clearInterval(timer);
-    };
-  }, [refresh]);
-
   // Si el reto está abierto en otra pestaña, se toma lo que esa pestaña guardó.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== key || e.newValue === lastRaw.current) return;
       lastRaw.current = e.newValue;
-      setData(parse(e.newValue));
+      setData(parseChallenge(e.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -139,36 +126,26 @@ export function useChallengeProgress({ slug, startsOn, totalDays }: { slug: stri
     return () => window.clearTimeout(timer);
   }, [key, data, ready]);
 
-  const dayNumber = today ? daysBetween(startsOn, today) + 1 : 0;
-  const status: ChallengeStatus | null = !today
-    ? null
-    : dayNumber < 1
-      ? "not_started"
-      : dayNumber > totalDays
-        ? "finished"
-        : "in_progress";
-
   const completedCount = useMemo(
     () => Object.keys(data.entries).map(Number).filter((n) => n >= 1 && n <= totalDays).length,
     [data.entries, totalDays],
   );
 
-  // Guarda (o reemplaza) lo escrito del día. Solo funciona durante el día que le corresponde,
-  // revisando la hora en ese momento: si ya pasó la medianoche, no se guarda.
-  const save = useCallback(
-    (day: number, text: string) => {
-      const now = bogotaToday();
-      setToday(now);
-      if (daysBetween(startsOn, now) + 1 !== day || day < 1 || day > totalDays) return false;
-      setData((d) => {
-        const drafts = { ...d.drafts };
-        delete drafts[day];
-        return { ...d, entries: { ...d.entries, [day]: { completedOn: now, text: text.trim() } }, drafts };
-      });
-      return true;
-    },
-    [startsOn, totalDays],
-  );
+  // Primer día sin completar: el que se sugiere seguir. null si ya están todos.
+  const nextDay = useMemo(() => {
+    for (let d = 1; d <= totalDays; d++) if (!(d in data.entries)) return d;
+    return null;
+  }, [data.entries, totalDays]);
+
+  // Guarda (o reemplaza) lo escrito del día. Al editar se conserva la fecha en que se completó.
+  const save = useCallback((day: number, text: string) => {
+    setData((d) => {
+      const drafts = { ...d.drafts };
+      delete drafts[day];
+      const completedOn = d.entries[day]?.completedOn ?? bogotaToday();
+      return { ...d, entries: { ...d.entries, [day]: { completedOn, text: text.trim() } }, drafts };
+    });
+  }, []);
 
   const setDraft = useCallback((day: number, text: string) => {
     setData((d) => ({ ...d, drafts: { ...d.drafts, [day]: text } }));
@@ -196,9 +173,6 @@ export function useChallengeProgress({ slug, startsOn, totalDays }: { slug: stri
   return {
     ready,
     saveFailed,
-    today,
-    status,
-    dayNumber,
     name: data.name ?? passportName,
     setName,
     avatar: data.avatar,
@@ -209,8 +183,8 @@ export function useChallengeProgress({ slug, startsOn, totalDays }: { slug: stri
     discardDraft,
     isCompleted: (day: number) => day in data.entries,
     completedCount,
+    nextDay,
     save,
     reset,
-    refresh,
   };
 }

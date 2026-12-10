@@ -39,7 +39,7 @@ export default function ChallengePage() {
 
         <section className="reto-share" aria-labelledby="compartir-title">
           <p className="reto-kicker reto-kicker-green">Después de los 7 días</p>
-          <h2 id="compartir-title">Para compartir en la siguiente reunión</h2>
+          <h2 id="compartir-title">Para reflexionar al terminar el reto</h2>
           <ol>
             {shareQuestions.map((q, i) => (
               <li key={q}>
@@ -53,9 +53,8 @@ export default function ChallengePage() {
         <footer className="site-note">
           <p>
             Tu nombre, los días que completas y lo que le escribes a Dios se guardan solo en este dispositivo, dentro de tu
-            navegador. No usamos cookies ni enviamos tus datos a ningún servidor: nadie más puede leer lo que escribes. Solo
-            sale de aquí la imagen de tu progreso, cuando tú decides descargarla o compartirla. Si borras los datos del sitio,
-            se pierde tu avance.
+            navegador. No usamos cookies, y nadie más puede leer lo que escribes. La imagen de tu progreso solo sale de aquí
+            cuando tú decides descargarla o compartirla. Si borras los datos del sitio, se pierde tu avance.
           </p>
         </footer>
       </main>
