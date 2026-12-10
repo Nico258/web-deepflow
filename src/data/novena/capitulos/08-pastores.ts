@@ -60,7 +60,8 @@ const chapter: Chapter = {
       id: "tamar",
       name: "Tamar",
       at: [21, 13],
-      color: 0xb5487a,
+      // El mismo color que en el capítulo 9, distinto del de María (allá están juntas).
+      color: 0xc96f3b,
       talk: { "hablar-ruben": "tamar-inicio", rebano: "tamar-rebano", default: "tamar-espera" },
     },
     { id: "angel", name: "Ángel", at: [19, 8], color: 0xfffbe8, hidden: true, floating: true },
