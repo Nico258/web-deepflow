@@ -136,7 +136,7 @@ En `herd` y `flags`, el `objective` puede llevar `{n}` y `{total}` para mostrar 
 
 ### Acciones (en `onStart` y `onDone`)
 
-`say` (abre un diálogo), `show` / `hide` (aparece o desaparece un personaje), `flash` (destello de luz), `lighting` (cambia la luz: `day`, `night`, `glory`), `pan` / `follow` (mueve la cámara a un punto y vuelve al jugador), `wait` (pausa), `sfx` (efecto de sonido), `set` / `unset` (marca o desmarca banderas) y `travel` (lleva al jugador a otro mapa o casilla, con un fundido: `{ type: "travel", map: "casa", at: [4, 3] }`).
+`say` (abre un diálogo), `show` / `hide` (aparece o desaparece un personaje), `flash` (destello de luz), `lighting` (cambia la luz: `day`, `night`, `glory`; con `ms`, más despacio: `{ type: "lighting", mode: "glory", ms: 2500 }`), `pan` / `follow` (mueve la cámara a un punto y vuelve al jugador), `wait` (pausa), `sfx` (efecto de sonido), `set` / `unset` (marca o desmarca banderas) y `travel` (lleva al jugador a otro mapa o casilla, con un fundido: `{ type: "travel", map: "casa", at: [4, 3] }`).
 
 Para que la escena se mueva:
 

@@ -859,7 +859,7 @@ export class ChapterScene extends Phaser.Scene {
         this.lightingOf.set(this.mapId, a.mode);
         this.overlay.fillColor = l.color;
         this.setGlows(a.mode);
-        return this.tweenAsync({ targets: this.overlay, fillAlpha: l.alpha, duration: 900 });
+        return this.tweenAsync({ targets: this.overlay, fillAlpha: l.alpha, duration: a.ms ?? 900 });
       }
       case "pan": {
         cam.stopFollow();

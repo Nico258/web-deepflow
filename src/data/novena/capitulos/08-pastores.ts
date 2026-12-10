@@ -67,6 +67,11 @@ const chapter: Chapter = {
     { id: "coro4", name: "", at: [22, 4], color: 0xfff4d6, hidden: true, floating: true },
     { id: "coro5", name: "", at: [11, 9], color: 0xfff4d6, hidden: true, floating: true },
     { id: "coro6", name: "", at: [27, 9], color: 0xfff4d6, hidden: true, floating: true },
+    { id: "coro7", name: "", at: [9, 4], color: 0xfff4d6, hidden: true, floating: true },
+    { id: "coro8", name: "", at: [29, 4], color: 0xfff4d6, hidden: true, floating: true },
+    { id: "coro9", name: "", at: [19, 2], color: 0xfff4d6, hidden: true, floating: true },
+    { id: "coro10", name: "", at: [7, 8], color: 0xfff4d6, hidden: true, floating: true },
+    { id: "coro11", name: "", at: [31, 8], color: 0xfff4d6, hidden: true, floating: true },
   ],
 
   herd: {
@@ -111,17 +116,25 @@ const chapter: Chapter = {
       onDone: [
         { type: "say", dialog: "fogata" },
         { type: "wait", ms: 500 },
+        // El ángel: la cámara sube al cielo, la luz crece de a poco y, con un destello, aparece.
         { type: "pan", to: [19, 9], ms: 1200 },
-        { type: "lighting", mode: "glory" },
+        { type: "lighting", mode: "glory", ms: 2500 },
         { type: "flash" },
         { type: "show", actor: "angel" },
+        { type: "zoom", to: 1.35, ms: 1200 },
         { type: "say", dialog: "anuncio" },
+        // La multitud: la cámara se aleja para mostrar el cielo y los ángeles llegan en oleadas.
+        { type: "zoom", to: 0.75, ms: 1800 },
         { type: "flash", color: 0xfff1c4 },
-        { type: "show", actor: ["coro", "coro2", "coro3", "coro4", "coro5", "coro6"] },
+        { type: "show", actor: ["coro", "coro2"] },
+        { type: "show", actor: ["coro3", "coro4", "coro5", "coro6"] },
+        { type: "show", actor: ["coro7", "coro8", "coro9", "coro10", "coro11"] },
         { type: "say", dialog: "gloria" },
         { type: "wait", ms: 600 },
-        { type: "hide", actor: ["angel", "coro", "coro2", "coro3", "coro4", "coro5", "coro6"] },
-        { type: "lighting", mode: "night" },
+        // Se van, vuelve la noche y la cámara regresa a Eliel.
+        { type: "hide", actor: ["angel", "coro", "coro2", "coro3", "coro4", "coro5", "coro6", "coro7", "coro8", "coro9", "coro10", "coro11"] },
+        { type: "lighting", mode: "night", ms: 2000 },
+        { type: "zoom", to: 1, ms: 900 },
         { type: "follow" },
         { type: "say", dialog: "despues" },
       ],
