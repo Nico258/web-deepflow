@@ -9,7 +9,7 @@ export function SiteFooter() {
       <div className="site-footer-inner">
         <div className="site-footer-brand">
           <Link className="brand" href="/" aria-label="DeepFlow, inicio">
-            <Image className="brand-mark" src="/deepflowlogo.png" alt="" width={50} height={42} />
+            <Image className="brand-mark" src="/deepflowlogo.png" alt="" width={48} height={42} />
             <span className="brand-name">DeepFlow</span>
           </Link>
           <p>{motto}</p>

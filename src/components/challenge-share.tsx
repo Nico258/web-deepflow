@@ -55,7 +55,7 @@ export function ShareCard({
     <div className="reto-card" ref={ref}>
       <div className="reto-card-brand">
         <span className="reto-card-logo">
-          <Image src="/deepflowlogo.png" alt="" width={66} height={56} loading="eager" />
+          <Image src="/deepflowlogo.png" alt="" width={66} height={55} loading="eager" />
         </span>
         <span>DeepFlow</span>
       </div>
