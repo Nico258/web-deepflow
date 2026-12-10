@@ -98,6 +98,7 @@ const chapter: Chapter = {
     ],
     // Se entra a la casa mientras María está de visita.
     exits: [{ at: [13, 4], to: "casa", arrive: [4, 5], when: { step: ["saludar-elisabet", "preparar-casa"] }, closed: "puerta-casa" }],
+    art: "cap03-montana",
   },
 
   maps: {
@@ -114,6 +115,8 @@ const chapter: Chapter = {
         "####d#####",
       ],
       exits: [{ at: [4, 6], to: "main", arrive: [13, 5] }],
+      // El mismo mapa con arte que en el capítulo 1.
+      art: "cap01-casa-zacarias",
     },
   },
 

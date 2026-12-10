@@ -86,6 +86,7 @@ const chapter: Chapter = {
     ],
     // Se entra una sola vez, a la hora del incienso.
     exits: [{ at: [13, 2], to: "santuario", arrive: [5, 10], when: { step: "entrar" }, closed: "puerta-santuario" }],
+    art: "cap01-templo",
   },
 
   maps: {
@@ -108,6 +109,7 @@ const chapter: Chapter = {
         "#####d#####",
       ],
       exits: [{ at: [5, 11], to: "main", arrive: [13, 3], when: { step: "salir" }, closed: "falta-incienso" }],
+      art: "cap01-santuario",
     },
     // La casa de Zacarías y Elisabet, en las montañas de Judea. El fogón (`*`) está en la esquina.
     casa: {
@@ -121,6 +123,8 @@ const chapter: Chapter = {
         "#________#",
         "####d#####",
       ],
+      // La misma casa del capítulo 3: un solo mapa con arte para los dos.
+      art: "cap01-casa-zacarias",
     },
   },
 
