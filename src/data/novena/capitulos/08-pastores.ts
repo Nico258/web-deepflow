@@ -200,7 +200,7 @@ const chapter: Chapter = {
     ],
     salida: [
       { who: "narrator", text: "Eliel corre por el camino. A lo lejos se ven las luces de Belén." },
-      { who: "narrator", text: "La historia continúa en el capítulo 9: El establo." },
+      { who: "narrator", text: "La historia continúa en el capítulo 9: Nochebuena." },
     ],
   },
 

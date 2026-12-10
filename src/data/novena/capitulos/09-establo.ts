@@ -230,12 +230,14 @@ const chapter: Chapter = {
         main: "Vuelve al establo: es la cueva al final del callejón.",
       },
       goal: { type: "flags", all: ["miro-al-nino", "hablo-con-maria", "hablo-con-jose"] },
-      // Llegan Rubén y Tamar. Eliel se pone junto al pesebre para dejarles lugar en la entrada.
+      // Llegan Rubén y Tamar. Eliel se pone junto al pesebre para dejarles lugar en la entrada. Quedan en fila
+      // a su lado (Rubén junto a él, Tamar detrás de Rubén): así, al seguirlo, cada uno avanza una casilla y
+      // nadie cruza la escena.
       onDone: [
         { type: "move", actor: "player", to: [6, 3], ms: 160 },
         { type: "show", actor: ["ruben", "tamar"] },
-        { type: "move", actor: "ruben", to: [4, 4] },
-        { type: "move", actor: "tamar", to: [8, 4] },
+        { type: "move", actor: "ruben", to: [5, 3] },
+        { type: "move", actor: "tamar", to: [4, 3] },
         { type: "say", dialog: "llegan" },
         { type: "join", actor: "ruben" },
         { type: "join", actor: "tamar" },
@@ -273,13 +275,13 @@ const chapter: Chapter = {
       { who: "narrator", text: "Eliel llega a Belén sin aliento. Corrió todo el camino desde el campo." },
       { who: "player", text: "Rubén y Tamar… vienen atrás… creo." },
       { who: "player", text: "Un niño envuelto en tiras de tela, acostado en un pesebre. ¿Pero dónde?" },
-      { who: "player", text: "En Belén hay un pesebre en cada casa que tenga un burro." },
+      { who: "player", text: "Conozco Belén como a mi rebaño. Pero aquí hay un pesebre en cada casa que tenga un burro." },
     ],
 
     // Buscar al niño.
     "joel-grune": [
-      { who: "joel", text: "¿Quién anda corriendo a estas horas? Primero los forasteros, y ahora los pastores." },
-      { who: "player", text: "Perdón, señor. ¿Sabe si esta noche nació un bebé?" },
+      { who: "joel", text: "¿Eliel? ¿Qué haces corriendo a estas horas? Primero los forasteros, y ahora tú." },
+      { who: "player", text: "Perdón, don Joel. ¿Sabe si esta noche nació un bebé?" },
       { who: "joel", text: "¿Con todo el pueblo lleno por el censo? Seguro nacieron tres. Y lloran los tres." },
       { who: "joel", text: "Pregunta en la posada. Ahí se enteran de todo. Bueno, el hijo de la posadera se entera de más." },
     ],
@@ -375,7 +377,7 @@ const chapter: Chapter = {
     "ruben-contar": [{ who: "ruben", text: "Primero a los que están despiertos. Los demás, ya se van a despertar." }],
     "tamar-contar": [{ who: "tamar", text: "Tú cuéntalo. Yo hago la parte de los ángeles cantando." }],
     "joel-asombrado": [
-      { who: "player", text: "¡Señor! ¡Lo encontramos! El niño que anunció el ángel está en el establo de la posada." },
+      { who: "player", text: "¡Don Joel! ¡Lo encontramos! El niño que anunció el ángel está en el establo de la posada." },
       { who: "joel", text: "¿Qué ángel? ¿Qué niño? Muchacho, es medianoche." },
       { who: "ruben", text: "Escúchelo, vecino. Yo también lo vi. El cielo entero se llenó de luz." },
       { who: "tamar", text: "Y cantaban. Muy bien, además." },
