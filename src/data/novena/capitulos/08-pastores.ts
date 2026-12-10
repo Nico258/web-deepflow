@@ -223,7 +223,7 @@ const chapter: Chapter = {
 
   ending: {
     verse:
-      "«No tengan miedo. Les traigo buenas noticias que darán gran alegría a toda la gente».",
+      "No tengan miedo. Les traigo buenas noticias que darán gran alegría a toda la gente.",
     reference: "Lucas 2:10",
     reflection:
       "Dios le dio la mejor noticia de la historia primero a unos pastores a los que muchos despreciaban. ¿En qué parte de tu vida te cuesta creer que Dios quiere encontrarte?",
