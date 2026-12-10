@@ -459,8 +459,11 @@ export class ChapterScene extends Phaser.Scene {
     this.mapId = id;
     this.grid = grid;
     this.teleportPlayer(at);
-    // Los que acompañan llegan con el jugador, a su lado si hay lugar.
-    const free = DIRS.map(([dx, dy]): Tile => [at[0] + dx, at[1] + dy]).filter((t) => !SOLID.has(this.tileAt(t)) && !this.blockerAt(t));
+    // Los que acompañan llegan con el jugador, a su lado si hay lugar. Nunca sobre una salida: taparían
+    // la puerta (tocarla les hablaría en vez de cruzarla). Si no hay lugar, quedan con el jugador.
+    const free = DIRS.map(([dx, dy]): Tile => [at[0] + dx, at[1] + dy]).filter(
+      (t) => !SOLID.has(this.tileAt(t)) && !this.blockerAt(t) && !this.exitAt(t) && !this.sheepAt(t),
+    );
     this.party.forEach((p, i) => {
       p.map = id;
       p.tile = [...(free[i] ?? at)];
@@ -533,7 +536,9 @@ export class ChapterScene extends Phaser.Scene {
       if (this.busy || this.justFreed()) return;
       const tile = this.pointerTile(p);
       // Si hay más de uno en la casilla (un ángel encima de alguien), se toca al que tiene algo que decir.
-      const here = this.peopleAt(tile);
+      // Sobre una salida, los que acompañan no cuentan: tocar la puerta es para cruzarla, aunque uno
+      // de ellos haya quedado encima (por ejemplo, tras probar una puerta cerrada).
+      const here = this.peopleAt(tile).filter((x) => !(this.party.includes(x) && this.exitAt(tile)));
       const person = this.bestToTalk(here) ?? here[0];
       this.hold = person ? null : { pointer: p, since: this.time.now };
       if (person) {

@@ -143,7 +143,7 @@ Para que la escena se mueva:
 | Acción | Qué hace |
 |---|---|
 | `move` | Un personaje (o `"player"`) camina hasta una casilla de su mapa y se espera a que llegue: `{ type: "move", actor: "posadero", to: [12, 6] }`. `ms` es lo que tarda cada paso (por defecto 220). Los que flotan van en línea recta. Si estaba acompañando al jugador, deja de hacerlo |
-| `join` / `leave` | Alguien empieza o deja de **acompañar** al jugador: camina detrás de él, no le tapa el paso y pasa con él a otros mapas (María con José, el burro). Se le puede hablar como siempre |
+| `join` / `leave` | Alguien empieza o deja de **acompañar** al jugador: camina detrás de él, no le tapa el paso y pasa con él a otros mapas (María con José, el burro): llega a su lado, nunca sobre una salida. Se le puede hablar como siempre, salvo si quedó sobre una salida: tocar la puerta la cruza |
 | `zoom` | Acerca (más de 1) o aleja (menos de 1) la cámara respecto de lo normal; `1` la deja como estaba. Por ejemplo, `{ type: "zoom", to: 0.5, ms: 1200 }` para ver el cielo lleno de ángeles |
 | `fade` | Funde la pantalla a oscuras (`mode: "out"`) o la vuelve a mostrar (`"in"`), en `ms` (por defecto 800). Sirve para un salto de tiempo: a oscuras se dice «Pocos días después…» y se lleva al jugador a otro lugar con `travel`, que así no hace su propio fundido. El validador avisa si una lista de acciones termina a oscuras |
 
