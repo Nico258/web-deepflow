@@ -75,7 +75,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "José",
     passage: "Lucas 2:4-5",
     summary: "Unos 150 kilómetros a pie, con María a punto de dar a luz.",
+    setting: "El camino al sur, lleno de gente que va a inscribirse",
     mapAt: { x: 54, y: 44 },
+    load: () => import("./capitulos/06-camino").then((m) => m.default),
   },
   {
     number: 7,
