@@ -5,13 +5,13 @@ import type { Actor, Chapter, Choice, Tile } from "@/game/novena/types";
 // lee el edicto del censo y José entiende que tiene que ir a Belén, la ciudad de David, con María a punto de dar a
 // luz. Con María a su lado, consigue agua, comida y una manta, y convence al burro (que no quiere moverse). Esa
 // noche José sale a mirar las estrellas, María sale a buscarlo y los dos caen en la cuenta de que el emperador los
-// está mandando justo a la ciudad de David. Al amanecer, salen por el camino del sur.
+// está mandando justo a la ciudad de David. Al amanecer, salen por el camino de Judea.
 //
-// El barrio es el del capítulo 2 (las mismas filas), con el taller de José y el corral del burro en el campo de
-// arriba de la plaza, donde corría Pinta. Los vecinos son los mismos (Miriam, Noa, Hana y Pinta, la abuela Raquel,
+// El barrio es el del capítulo 2, salvo las filas de arriba: en el campo sobre la plaza, donde corría Pinta, ahora
+// están el taller de José y el corral del burro. Los vecinos son los mismos (Miriam, Noa, Hana y Pinta, la abuela Raquel,
 // Esdras y Jonatán), con sus colores y sus casas. José, María y el burro tienen los colores del capítulo 9.
-// El capítulo 4 usa el mismo taller y el mismo barrio (allí el encargo es el gallinero de Hana; aquí, el yugo de
-// Esdras).
+// El capítulo 4 usa el mismo taller, con los mismos muebles e ids, y el mismo barrio. Cada capítulo suma solo su
+// encargo: allí, el gallinero de Hana; aquí, el yugo de Esdras.
 //
 // Lo que se cita de la Biblia es de la Nueva Traducción Viviente (NTV): Lucas 2:1 (en el pregón) y 2:4 (en el
 // cierre), las palabras del ángel a José en Mateo 1:20 («José, hijo de David») y la primera oración de Miqueas 5:2,
@@ -92,10 +92,14 @@ const chapter: Chapter = {
 
   actors: [
     // ── En el taller ──
+    // Los muebles del taller, iguales que en el capítulo 4.
     { id: "banco", name: "Banco", kind: "object", at: [3, 2], color: 0x7a5230 },
-    { id: "yugo", name: "Yugo", kind: "object", at: [4, 2], color: 0xa0784a, talk: { default: "yugo" } },
-    { id: "tablas1", name: "Tablas", kind: "object", at: [11, 1], color: 0x9a7448 },
+    { id: "mesa", name: "Mesa", kind: "object", at: [8, 2], color: 0xa0784a },
+    { id: "cajon", name: "Cajón", kind: "object", at: [1, 1], color: 0x8a6a45 },
+    { id: "tablas", name: "Tablas", kind: "object", at: [11, 1], color: 0x9a7448 },
     { id: "tablas2", name: "Tablas", kind: "object", at: [12, 1], color: 0x8a6a45 },
+    // El encargo de este capítulo, junto al banco. Más oscuro que la mesa, para no confundirlos.
+    { id: "yugo", name: "Yugo", kind: "object", at: [4, 2], color: 0x5e4a36, talk: { default: "yugo" } },
     // Jonatán entra por la puerta a avisar y vuelve a salir corriendo.
     { id: "jonatan-taller", name: "Jonatán", at: [6, 5], color: 0xc77d3a, hidden: true },
 
@@ -105,7 +109,8 @@ const chapter: Chapter = {
     vecino(1, [13, 6], 0x5c6f7a),
     vecino(2, [18, 7], 0x7f6a55),
     vecino(3, [12, 8], 0x6a7f5c),
-    vecino(4, [19, 9], 0x8a7a66),
+    // No en [19, 9]: es una parada de Jonatán.
+    vecino(4, [20, 9], 0x8a7a66),
 
     // ── María ──
     // Está en el pozo con Miriam. Desde que José le cuenta del viaje, lo acompaña.
@@ -120,7 +125,6 @@ const chapter: Chapter = {
         provisiones: "maria-provisiones",
         "cargar-burro": "maria-burro",
         partir: "maria-partir",
-        default: "maria",
       },
     },
     // La última noche, María sale de la casa a buscar a José.
@@ -217,8 +221,8 @@ const chapter: Chapter = {
         { at: [11, 4], wait: 4000 },
         { at: [15, 6], wait: 6000, chat: true },
       ],
+      // Lo del viaje, recién cuando José ya habló con María.
       talk: {
-        "contarle-a-maria": "esdras-censo",
         provisiones: "esdras-censo",
         "cargar-burro": "esdras-censo",
         partir: "esdras-adios",
@@ -269,11 +273,10 @@ const chapter: Chapter = {
     {
       id: "ir-a-la-plaza",
       objective: "Ve a la plaza a ver qué pasa",
-      hint: {
-        main: "Sal por la puerta del taller, abajo. La plaza está justo enfrente.",
-        plaza: "La plaza de piedra está justo debajo del taller, donde se junta la gente.",
-      },
-      goal: { type: "reach", map: "plaza", zone: { x: 13, y: 5, w: 6, h: 5 } },
+      hint: "Sal por la puerta del taller, abajo. La plaza está justo enfrente.",
+      // La zona empieza en la puerta del taller ([12, 4]): el pregón empieza apenas José sale, antes de que los
+      // vecinos le pregunten qué dijo el romano.
+      goal: { type: "reach", map: "plaza", zone: { x: 12, y: 4, w: 7, h: 6 } },
       // El pregón. Después, la gente se dispersa (a oscuras) y José se queda pensando.
       onDone: [
         { type: "pan", to: [15, 6], ms: 900 },
@@ -364,7 +367,8 @@ const chapter: Chapter = {
       { who: "player", text: "El yugo para los bueyes de Esdras. Un par de pasadas más y queda listo." },
     ],
     "jonatan-avisa": [
-      { who: "jonatan-taller", text: "¡José! ¡José! ¡Llegó un romano a la plaza! ¡Con trompeta y todo!" },
+      { who: "jonatan-taller", text: "¡José! ¡José! ¡Llegó un romano a la plaza!" },
+      { who: "jonatan-taller", text: "¡Con trompeta y todo!" },
       { who: "player", text: "¿Un romano? ¿En Nazaret? Eso no pasa todos los días." },
       { who: "jonatan-taller", text: "¡Dice que trae un mensaje del emperador! ¡Ven rápido!" },
       { who: "narrator", text: "Jonatán sale corriendo antes de que José alcance a dejar el cepillo." },
@@ -392,7 +396,6 @@ const chapter: Chapter = {
     ],
 
     // María.
-    maria: [{ who: "maria", text: "¿Escuchaste la trompeta? Medio pueblo vino a la plaza." }],
     "maria-belen": [
       { who: "maria", text: "José, te vi la cara cuando el heraldo dijo «antepasados»." },
       { who: "player", text: "Belén, la ciudad de David. Varios días de camino hacia el sur." },
@@ -470,9 +473,12 @@ const chapter: Chapter = {
       BURRO_PREGUNTA,
     ],
     "burro-higo": [
-      { who: "narrator", text: "José saca un higo de la bolsa de Noa. El burro da un paso. Y otro. Y otro." },
+      { who: "narrator", text: "José saca un higo de la bolsa de Noa." },
+      { who: "narrator", text: "El burro da un paso. Y otro. Y otro." },
       { who: "maria", text: "Ya ves: al burro se le convence por el estómago." },
       { who: "player", text: "Hasta Belén… Vamos a necesitar muchos higos." },
+      { who: "player", text: "Y cuando te canses, María, te subes al burro. La carga la llevo yo." },
+      { who: "maria", text: "Trato hecho. Pero los higos se los das tú." },
     ],
     "burro-camino": [{ who: "narrator", text: "El burro avanza con la carga. Cada tanto mira a José, por si sale otro higo." }],
 
@@ -489,7 +495,8 @@ const chapter: Chapter = {
     pinta: [{ who: "narrator", text: "Pinta, la gallina de Hana. Por una vez, quieta." }],
     esdras: [{ who: "esdras", text: "¡José! ¿Y mi yugo? Sin apuro. Bueno, con un poquito de apuro." }],
     "esdras-censo": [
-      { who: "esdras", text: "¿A Belén? Yo me salvo: mi familia es de aquí de toda la vida." },
+      { who: "esdras", text: "¿A Belén?" },
+      { who: "esdras", text: "Yo me salvo: mi familia es de aquí de toda la vida." },
       { who: "player", text: "Y yo que te iba a pedir que nos acompañaras." },
       { who: "esdras", text: "Los acompaño… hasta la salida del pueblo." },
     ],
