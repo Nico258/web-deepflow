@@ -487,7 +487,9 @@ export class ChapterScene extends Phaser.Scene {
     return typeof hint === "string" ? hint : (hint[this.mapId] ?? null);
   }
 
+  /** Durante la escena que cierra un paso no hay pista: el paso ya se cumplió (tampoco al cambiar de mapa en ella). */
   private emitHint() {
+    if (this.finishing) return this.bus.emit("hint", { text: null, show: false });
     this.bus.emit("hint", { text: this.currentHint(), show: this.hintShown });
   }
 
@@ -754,6 +756,7 @@ export class ChapterScene extends Phaser.Scene {
     const step = this.step;
     this.bus.emit("objective", null);
     this.finishing = true;
+    this.emitHint();
     this.refreshAlerts();
     try {
       if (step?.onDone) await this.run(step.onDone);
