@@ -65,7 +65,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "José",
     passage: "Lucas 2:1-4",
     summary: "Roma ordena un censo y hay que preparar un viaje largo.",
+    setting: "Nazaret, la mañana en que llegó un mensaje de Roma",
     mapAt: { x: 44, y: 23 },
+    load: () => import("./capitulos/05-censo").then((m) => m.default),
   },
   {
     number: 6,
