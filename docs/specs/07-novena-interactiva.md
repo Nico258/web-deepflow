@@ -107,6 +107,7 @@ Un capítulo es **un archivo de datos**, sin lógica de juego. El motor (`src/ga
 | Que el mapa tenga vida: vecinos que pasean o van de un lugar a otro, animales | `wander`, `routine` y `kind: "animal"` | «Personajes con vida» |
 | Perseguir a alguien que huye y se cansa (una gallina) | `flee` y la meta `talk` | «Personajes con vida» |
 | Reunir animales | Meta `herd` | «Reunir ovejas» |
+| Un camino que se descubre caminando (neblina, un laberinto) | `fog` en el mapa y la acción `fog` | «Neblina» |
 | Ayudar a quien se traba | `hint` en el paso (el «!» sale solo) | «Escribir un capítulo nuevo» |
 | Pasarle el mapa a quien diseña o usar su arte | `art` en el mapa y `pnpm novena:mapas` | §4, «Mapa de Tiled» |
 
@@ -148,6 +149,7 @@ Para que la escena se mueva:
 | `join` / `leave` | Alguien empieza o deja de **acompañar** al jugador: camina detrás de él, no le tapa el paso y pasa con él a otros mapas (María con José, el burro): llega a su lado, nunca sobre una salida. Se le puede hablar como siempre, salvo si quedó sobre una salida: tocar la puerta la cruza |
 | `zoom` | Acerca (más de 1) o aleja (menos de 1) la cámara respecto de lo normal; `1` la deja como estaba. Por ejemplo, `{ type: "zoom", to: 0.5, ms: 1200 }` para ver el cielo lleno de ángeles |
 | `fade` | Funde la pantalla a oscuras (`mode: "out"`) o la vuelve a mostrar (`"in"`), en `ms` (por defecto 800). Sirve para un salto de tiempo: a oscuras se dice «Pocos días después…» y se lleva al jugador a otro lugar con `travel`, que así no hace su propio fundido. El validador avisa si una lista de acciones termina a oscuras |
+| `fog` | Levanta (`on: false`) o pone (`on: true`) la neblina del mapa donde está el jugador, de a poco en `ms` (por defecto 1500). Al ponerla, el mapa vuelve a quedar tapado entero. Ver «Neblina» |
 
 Cualquier acción puede llevar `when` (la misma condición de «Banderas», más abajo): solo se hace si se cumple. Por ejemplo, `{ type: "say", dialog: "nos-vemos", when: { flags: ["va-a-la-fiesta"] } }`.
 
@@ -312,6 +314,28 @@ Las ovejas huyen del jugador: hay que ponerse detrás de ellas para empujarlas h
 Al huir, una oveja prefiere alejarse en línea recta, evita pegarse a muros y cercas (si no, se desliza por el borde hasta una esquina) y, entre caminos parecidos, elige el lado del corral. Tranquila (con el jugador lejos), pasta: da pasitos al azar a no más de 2 casillas de donde la dejaron, sin acercarse al jugador, así que ni se pierde ni vuelve sola al corral.
 
 La **ayuda** existe para que nadie se quede trabado: es un juego para acompañar la novena, no para frustrarse. Desde `helpAfterMs` (tiempo de juego: los diálogos y la pausa no cuentan), la preferencia por el corral crece poco a poco durante `helpRampMs`; al máximo, una oveja va hacia el corral aunque tenga que pasar cerca del jugador (por ejemplo, para salir de un muro). Solo actúa cuando el jugador se acerca a la oveja.
+
+### Neblina
+
+Un mapa con `fog` empieza tapado por una neblina y el jugador ve solo a su alrededor, como con una lámpara. Lo que ya vio queda a la vista detrás de una bruma suave, así el camino recorrido no se olvida y el mapa se va dibujando a medida que se camina. Sirve para un laberinto o para cualquier lugar que se descubre de a poco.
+
+```ts
+maps: {
+  colinas: { lighting: "day", fog: { radius: 2.5 }, rows: [/* … */] },
+},
+```
+
+| Campo | Qué es |
+|---|---|
+| `radius` | (Opcional) cuántas casillas se ven alrededor del jugador. Por defecto 2,5; recomendado de 2 a 3 |
+| `color` | (Opcional) el color de la neblina. Por defecto, gris claro de amanecer. De noche la oscurece la luz del mapa y las fogatas brillan a través |
+
+- Lo que está bajo la neblina no se ve: ni los personajes, ni su «!», ni su nombre.
+- **Tocar el mapa lleva solo por lo ya visto.** Si se toca bajo la neblina, el jugador camina hasta lo visto más cerca de ese punto; más allá se sigue con las flechas o manteniendo el dedo. Así tocar la salida no resuelve el laberinto.
+- Las flechas amarillas del borde siguen apuntando a la meta: dan la dirección, no el camino.
+- La acción `fog` la levanta al final (`{ type: "fog", on: false }`) o la pone a mitad del capítulo, también en un mapa sin `fog`.
+
+El validador avisa si `radius` es muy chico (casi no se ve) o muy grande (no tapa nada). `_plantilla.ts` trae un bosque con neblina, a la izquierda del mapa.
 
 Para un momento jugable nuevo (cargar el burro, tocar puertas…), primero hay que preguntarse si se arma con estas piezas. Si no, se agrega una meta nueva al motor, como se hizo con `herd`, para que quede disponible para los demás capítulos.
 

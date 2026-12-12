@@ -51,8 +51,18 @@ const FLEE_MS = { fresh: 100, tired: 300 };
 /** Después de cuánto de quedarse quieto a su lado el jugador, los que pasean lo esperan (quiere hablarles). */
 const IDLE_NEAR_MS = 350;
 
-/** Profundidades encima de los personajes: la luz, los brillos, lo que flota y las marcas. */
-const DEPTH = { light: DEPTH_TOP, glow: DEPTH_TOP + 1, floating: DEPTH_TOP + 2, mark: DEPTH_TOP + 3, arrow: DEPTH_TOP + 4 };
+/**
+ * Profundidades encima de los personajes: la neblina, la luz, los brillos, lo que flota y las marcas.
+ * La neblina va debajo de la luz: de noche se oscurece con el mapa y las fogatas brillan a través.
+ */
+const DEPTH = { fog: DEPTH_TOP - 0.5, light: DEPTH_TOP, glow: DEPTH_TOP + 1, floating: DEPTH_TOP + 2, mark: DEPTH_TOP + 3, arrow: DEPTH_TOP + 4 };
+
+/**
+ * Neblina (ver `Fog` en types.ts): radio que se ve alrededor del jugador y color, por defecto; cuánto
+ * tapa donde todavía no se vio (`alpha`: del todo, para que no se adivine el camino) y la bruma que
+ * queda sobre lo ya visto (`haze`). `ms`: cuánto tarda la acción `fog` si no dice otra cosa.
+ */
+const FOG = { radius: 2.5, color: 0xdfe3e6, alpha: 1, haze: 0.5, ms: 1500 };
 
 /**
  * Profundidad de quien camina, por sus pies (el borde de abajo de su casilla), igual que las piezas
@@ -108,6 +118,24 @@ type Stroll = {
   chaseMs: number;
   fleeUntil: number;
   tired: boolean;
+};
+
+/**
+ * Neblina de un mapa (ver `Fog`).
+ * - `memory`: lo ya visto, despejado; donde no se vio, tapado. `view`: lo que se dibuja: la bruma pareja,
+ *   `memory` encima y el círculo despejado alrededor del jugador.
+ * - `seen`: casillas ya vistas (`y * ancho + x`). `on`: si hay neblina ahora (la acción `fog` la cambia).
+ * - `stampedAt` / `drawnAt`: dónde se despejó y se dibujó por última vez, para no repetir.
+ */
+type FogState = {
+  radius: number;
+  color: number;
+  on: boolean;
+  memory: Phaser.Textures.DynamicTexture;
+  view: Phaser.GameObjects.RenderTexture;
+  seen: Set<number>;
+  stampedAt: string;
+  drawnAt: string;
 };
 
 /**
@@ -178,6 +206,8 @@ export class ChapterScene extends Phaser.Scene {
   private loadFailed: string[] = [];
   private overlay!: Phaser.GameObjects.Rectangle;
   private glows: Phaser.GameObjects.Image[] = [];
+  /** Neblina de cada mapa que la tiene, armada la primera vez que se entra (ver `fogOf`). */
+  private fogs = new Map<string, FogState>();
 
   private player!: Figure;
   private playerTile: Tile = [0, 0];
@@ -446,6 +476,13 @@ export class ChapterScene extends Phaser.Scene {
       }),
     );
     this.setGlows(mode);
+    for (const [id, f] of this.fogs) if (id !== this.mapId) f.view.setVisible(false);
+    const fog = this.fogOf(this.mapId);
+    if (fog) {
+      fog.view.setVisible(fog.on).setAlpha(1);
+      fog.drawnAt = "";
+      this.updateFog();
+    }
     this.fitBounds();
     for (const p of this.people.values()) p.view.setVisible(this.isHere(p)).setAlpha(1);
     for (const s of this.sheep) s.view.setVisible(this.mapId === MAIN_MAP);
@@ -544,8 +581,9 @@ export class ChapterScene extends Phaser.Scene {
       const tile = this.pointerTile(p);
       // Si hay más de uno en la casilla (un ángel encima de alguien), se toca al que tiene algo que decir.
       // Sobre una salida, los que acompañan no cuentan: tocar la puerta es para cruzarla, aunque uno
-      // de ellos haya quedado encima (por ejemplo, tras probar una puerta cerrada).
-      const here = this.peopleAt(tile).filter((x) => !(this.party.includes(x) && this.exitAt(tile)));
+      // de ellos haya quedado encima (por ejemplo, tras probar una puerta cerrada). Bajo la neblina no
+      // hay nadie que tocar: no se ve.
+      const here = this.seenAt(tile) ? this.peopleAt(tile).filter((x) => !(this.party.includes(x) && this.exitAt(tile))) : [];
       const person = this.bestToTalk(here) ?? here[0];
       this.hold = person ? null : { pointer: p, since: this.time.now };
       if (person) {
@@ -553,15 +591,25 @@ export class ChapterScene extends Phaser.Scene {
         // Al lado, o encima si flota (no tapa el paso): se le habla sin moverse.
         if (same(person.tile, this.playerTile) || goals.some((g) => same(g, this.playerTile))) this.clearPath();
         else {
-          const route = this.findPath(goals);
+          const route = this.findPath(goals, true);
           if (!route) return;
           this.path = route;
           this.pathGoals = goals;
         }
         this.pendingTalk = person;
         this.tapMark(person.tile);
+      } else if (!this.seenAt(tile)) {
+        // Bajo la neblina: camina por lo ya visto hasta lo más cerca de ahí. Más allá hay que ir a pie.
+        this.tapMark(tile);
+        const edge = this.nearestSeen(tile);
+        const route = edge && this.findPath([edge], true);
+        if (!edge || !route?.length) return;
+        this.path = route;
+        this.pathGoals = [edge];
+        this.pendingTalk = null;
+        this.showDestination(edge);
       } else if (this.walkable(tile)) {
-        const route = this.findPath([tile]);
+        const route = this.findPath([tile], true);
         if (!route) return;
         this.path = route;
         this.pathGoals = [tile];
@@ -578,6 +626,7 @@ export class ChapterScene extends Phaser.Scene {
     // Tope por cuadro: si el navegador se trabó o la pestaña estuvo oculta, no se suma ese salto.
     if (!this.busy && !this.done) this.playMs += Math.min(delta, MAX_PLAY_DELTA_MS);
     this.views.get(this.mapId)?.update(this.time.now);
+    this.updateFog();
     this.updateSheepArrows();
     this.updateGoalArrows();
     this.placeAlerts();
@@ -606,7 +655,7 @@ export class ChapterScene extends Phaser.Scene {
     if (next) {
       if (this.tryStep([next[0] - this.playerTile[0], next[1] - this.playerTile[1]])) return;
       // Algo se cruzó (una oveja): se busca otro camino al mismo destino; si no hay, se detiene.
-      const route = this.pathGoals && this.findPath(this.pathGoals);
+      const route = this.pathGoals && this.findPath(this.pathGoals, true);
       if (route?.length) this.path = route;
       else this.clearPath();
       return;
@@ -945,6 +994,25 @@ export class ChapterScene extends Phaser.Scene {
         this.fitBounds();
         return;
       }
+      case "fog": {
+        const f = this.fogOf(this.mapId, true);
+        if (!f) return;
+        const ms = a.ms ?? FOG.ms;
+        if (a.on) {
+          // Vuelve a tapar todo y aparece de a poco (si ya estaba, queda tapada de nuevo).
+          this.coverFog(f);
+          if (!f.on) f.view.setAlpha(0);
+          f.on = true;
+          f.view.setVisible(true);
+          this.updateFog();
+          return this.tweenAsync({ targets: f.view, alpha: 1, duration: ms });
+        }
+        if (!f.on) return;
+        await this.tweenAsync({ targets: f.view, alpha: 0, duration: ms });
+        f.on = false;
+        f.view.setVisible(false);
+        return;
+      }
     }
   }
 
@@ -1037,6 +1105,13 @@ export class ChapterScene extends Phaser.Scene {
       else if (a.type === "zoom") {
         this.zoomFactor = a.to;
         this.fitZoom();
+      } else if (a.type === "fog") {
+        const f = this.fogOf(this.mapId, true);
+        if (!f) continue;
+        if (a.on) this.coverFog(f);
+        f.on = a.on;
+        f.view.setVisible(a.on).setAlpha(1);
+        this.updateFog();
       }
     }
   }
@@ -1506,7 +1581,7 @@ export class ChapterScene extends Phaser.Scene {
       const alpha = this.reduceMotion ? 1 : 0.6 + 0.4 * Math.abs(Math.sin(this.time.now / 400));
       s.bubble
         .setPosition(p.view.x + 6, p.view.y + (named ? -20 : -11))
-        .setVisible(!this.alerts.has(p))
+        .setVisible(!this.alerts.has(p) && this.seenAt(p.tile))
         .setAlpha(alpha);
     }
   }
@@ -1563,7 +1638,8 @@ export class ChapterScene extends Phaser.Scene {
 
   /**
    * Sigue a cada personaje con su «!»: justo sobre la cabeza, con un poco de aire; si se ve su
-   * nombre, encima del nombre. Se ve solo si el personaje se ve (está en este mapa y no oculto).
+   * nombre, encima del nombre. Se ve solo si el personaje se ve (está en este mapa, no oculto y no
+   * bajo la neblina).
    */
   private placeAlerts() {
     for (const [p, alert] of this.alerts) {
@@ -1571,7 +1647,10 @@ export class ChapterScene extends Phaser.Scene {
       const named = !!label?.visible;
       const small = p.actor.kind === "object" || p.actor.kind === "animal";
       const dy = p.actor.floating ? -14 : small ? (named ? -13 : -5) : named ? -22 : -12;
-      alert.setPosition(p.view.x, p.view.y + dy).setVisible(p.view.visible).setAlpha(p.view.alpha);
+      alert
+        .setPosition(p.view.x, p.view.y + dy)
+        .setVisible(p.view.visible && this.seenAt(p.tile))
+        .setAlpha(p.view.alpha);
     }
   }
 
@@ -1850,8 +1929,11 @@ export class ChapterScene extends Phaser.Scene {
     return null;
   }
 
-  /** Camino más corto (búsqueda en anchura) hasta cualquiera de las casillas meta. */
-  private findPath(goals: Tile[]): Tile[] | null {
+  /**
+   * Camino más corto (búsqueda en anchura) hasta cualquiera de las casillas meta. Con `seenOnly` (cuando
+   * camina porque se tocó el mapa), solo por casillas que no estén bajo la neblina.
+   */
+  private findPath(goals: Tile[], seenOnly = false): Tile[] | null {
     const w = this.grid[0].length;
     const key = (t: Tile) => t[1] * w + t[0];
     const goalKeys = new Set(goals.map(key));
@@ -1867,7 +1949,7 @@ export class ChapterScene extends Phaser.Scene {
       for (const [dx, dy] of DIRS) {
         const n: Tile = [cur[0] + dx, cur[1] + dy];
         // Las ovejas estorban, salvo si el destino es justo donde está una (tocar una oveja).
-        if (prev.has(key(n)) || !this.walkable(n) || (this.sheepAt(n) && !goalKeys.has(key(n)))) continue;
+        if (prev.has(key(n)) || !this.walkable(n) || (seenOnly && !this.seenAt(n)) || (this.sheepAt(n) && !goalKeys.has(key(n)))) continue;
         prev.set(key(n), cur);
         queue.push(n);
       }
@@ -1971,6 +2053,131 @@ export class ChapterScene extends Phaser.Scene {
 
   private setGlows(mode: Lighting) {
     for (const g of this.glows) g.setVisible(mode === "night");
+  }
+
+  // ───────── Neblina ─────────
+
+  /**
+   * La neblina de un mapa: se arma la primera vez, si el mapa tiene `fog` (empieza puesta) o si
+   * `create` (para la acción `fog` en un mapa sin `fog`: empieza levantada, con los valores por defecto).
+   */
+  private fogOf(id: string, create = false): FogState | undefined {
+    const known = this.fogs.get(id);
+    if (known) return known;
+    const config = mapOf(this.chapter, id)?.fog;
+    const grid = this.grids.get(id);
+    if ((!config && !create) || !grid) return undefined;
+    const w = (grid[0]?.length ?? 0) * TILE;
+    const h = grid.length * TILE;
+    const key = `nv-fog:${id}`;
+    const memory = this.textures.exists(key) ? (this.textures.get(key) as Phaser.Textures.DynamicTexture) : this.textures.addDynamicTexture(key, w, h)!;
+    const view = this.add.renderTexture(0, 0, w, h).setOrigin(0).setDepth(DEPTH.fog).setVisible(false);
+    // Suave al agrandarse con el zoom: es niebla, no un dibujo de píxeles.
+    view.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    const fog: FogState = { radius: config?.radius ?? FOG.radius, color: config?.color ?? FOG.color, on: !!config, memory, view, seen: new Set(), stampedAt: "", drawnAt: "" };
+    this.coverFog(fog);
+    this.fogs.set(id, fog);
+    return fog;
+  }
+
+  /** Tapa el mapa entero de nuevo: nada se vio todavía. */
+  private coverFog(f: FogState) {
+    // `memory` va encima de la bruma pareja: entre las dos tapan `FOG.alpha` donde no se vio.
+    f.memory.clear().fill(f.color, (FOG.alpha - FOG.haze) / (1 - FOG.haze));
+    f.seen.clear();
+    f.stampedAt = "";
+    f.drawnAt = "";
+  }
+
+  /**
+   * En cada cuadro, si hay neblina en este mapa: despeja lo que el jugador ve desde su casilla (queda
+   * visto) y, si se movió, vuelve a dibujar el círculo despejado alrededor de su figura.
+   */
+  private updateFog() {
+    const f = this.fogs.get(this.mapId);
+    if (!f?.on) return;
+    const tile = this.playerTile.join(",");
+    if (tile !== f.stampedAt) {
+      f.stampedAt = tile;
+      this.revealAround(f, this.playerTile);
+    }
+    const at = `${Math.round(this.player.x)},${Math.round(this.player.y)},${tile}`;
+    if (at === f.drawnAt) return;
+    f.drawnAt = at;
+    f.view
+      .clear()
+      .fill(f.color, FOG.haze)
+      .stamp(f.memory.key, undefined, 0, 0, { originX: 0, originY: 0 })
+      .stamp(this.fogHoleTexture(), undefined, this.player.x, this.player.y, { scale: this.fogHoleScale(f), erase: true });
+  }
+
+  /** Marca como vistas las casillas a `radius` o menos de `t` y las despeja en `memory`. */
+  private revealAround(f: FogState, t: Tile) {
+    const { x, y } = center(t);
+    f.memory.stamp(this.fogHoleTexture(), undefined, x, y, { scale: this.fogHoleScale(f), erase: true });
+    const w = this.grid[0]?.length ?? 0;
+    const r = Math.ceil(f.radius);
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const [nx, ny] = [t[0] + dx, t[1] + dy];
+        if (dx * dx + dy * dy <= f.radius * f.radius && nx >= 0 && nx < w && ny >= 0 && ny < this.grid.length) f.seen.add(ny * w + nx);
+      }
+  }
+
+  /** Si una casilla se ve: no hay neblina en este mapa, o ya se vio. */
+  private seenAt([x, y]: Tile) {
+    const f = this.fogs.get(this.mapId);
+    if (!f?.on) return true;
+    const w = this.grid[0]?.length ?? 0;
+    return x >= 0 && x < w && f.seen.has(y * w + x);
+  }
+
+  /**
+   * Al tocar bajo la neblina: la casilla ya vista, y a la que se llega caminando, más cerca de la tocada.
+   * Null si es donde ya está el jugador.
+   */
+  private nearestSeen(target: Tile): Tile | null {
+    const w = this.grid[0].length;
+    const key = (t: Tile) => t[1] * w + t[0];
+    const d2 = (t: Tile) => (t[0] - target[0]) ** 2 + (t[1] - target[1]) ** 2;
+    const visited = new Set([key(this.playerTile)]);
+    const queue: Tile[] = [this.playerTile];
+    let best = this.playerTile;
+    for (let i = 0; i < queue.length; i++) {
+      const cur = queue[i];
+      if (d2(cur) < d2(best)) best = cur;
+      for (const [dx, dy] of DIRS) {
+        const n: Tile = [cur[0] + dx, cur[1] + dy];
+        if (visited.has(key(n)) || !this.walkable(n) || !this.seenAt(n) || this.sheepAt(n)) continue;
+        visited.add(key(n));
+        queue.push(n);
+      }
+    }
+    return same(best, this.playerTile) ? null : best;
+  }
+
+  /** Escala del círculo despejado: se desvanece hasta media casilla más allá de `radius`. */
+  private fogHoleScale(f: FogState) {
+    return ((f.radius + 0.75) * TILE * 2) / 64;
+  }
+
+  /** Textura del círculo que despeja la neblina: entero en el centro y se desvanece hacia el borde. Se crea una vez. */
+  private fogHoleTexture() {
+    const key = "nv-fog-hole";
+    if (this.textures.exists(key)) return key;
+    const size = 64;
+    const tex = this.textures.createCanvas(key, size, size)!;
+    const ctx = tex.getContext();
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.5, "rgba(255,255,255,1)");
+    g.addColorStop(0.8, "rgba(255,255,255,0.55)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    tex.refresh();
+    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    return key;
   }
 
   private tapMark(t: Tile) {

@@ -78,7 +78,12 @@ type ActionKind =
   /** El personaje deja de acompañar y se queda donde está. */
   | { type: "leave"; actor: string }
   /** Acerca (más de 1) o aleja (menos de 1) la cámara respecto de lo normal; 1 la deja como estaba. */
-  | { type: "zoom"; to: number; ms?: number };
+  | { type: "zoom"; to: number; ms?: number }
+  /**
+   * Levanta (`on: false`) o pone (`on: true`) la neblina del mapa donde está el jugador, de a poco en `ms`
+   * (por defecto 1500). Al ponerla, el mapa vuelve a quedar tapado entero. Ver `Fog`.
+   */
+  | { type: "fog"; on: boolean; ms?: number };
 
 export type Goal =
   | { type: "auto" }
@@ -123,7 +128,18 @@ export type Exit = { at: Tile; to: string; arrive: Tile; when?: Condition; close
  * se dibuja con bloques de colores. Las letras siguen mandando en lo que se pisa: el validador revisa que
  * lo sólido del arte calce con ellas.
  */
-export type GameMap = { rows: string[]; lighting: Lighting; exits?: Exit[]; art?: string };
+export type GameMap = { rows: string[]; lighting: Lighting; exits?: Exit[]; art?: string; fog?: Fog };
+
+/**
+ * Neblina sobre un mapa (spec 07 §3, «Neblina»): el mapa empieza tapado y el jugador ve solo a su
+ * alrededor, como con una lámpara. Lo que ya vio queda a la vista detrás de una bruma suave, así el
+ * camino recorrido no se olvida. Lo que sigue bajo la neblina no se ve (personajes y «!» incluidos), y
+ * tocar el mapa lleva solo por lo ya visto: el camino se descubre caminando. Para un laberinto.
+ * - `radius`: cuántas casillas se ven alrededor del jugador. Por defecto 2,5.
+ * - `color`: el de la neblina. Por defecto, gris claro de amanecer. De noche la oscurece la luz del mapa.
+ * La acción `fog` la levanta o la vuelve a poner.
+ */
+export type Fog = { radius?: number; color?: number };
 
 /**
  * Una parada de la rutina de un personaje (`routine`). Camina hasta `at` y se queda `wait` ms (por
