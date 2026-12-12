@@ -189,6 +189,16 @@ export function validateChapter(chapter: Chapter): ChapterReport {
       }
     });
 
+  // ───────── Neblina ─────────
+  for (const [id, m] of allMaps(chapter)) {
+    const r = m.fog?.radius;
+    if (r === undefined) continue;
+    const where = `${id === MAIN_MAP ? "Mapa" : `Mapa «${id}»`}, \`fog\``;
+    if (!(r > 0)) errors.push(`${where}: \`radius\` tiene que ser mayor que 0.`);
+    else if (r < 1.5) warnings.push(`${where}: con \`radius\` ${r} casi no se ve alrededor del jugador. Recomendado: de 2 a 3.`);
+    else if (r > 5) warnings.push(`${where}: con \`radius\` ${r} se ve casi toda la pantalla y la neblina no tapa el camino. Recomendado: de 2 a 3.`);
+  }
+
   // ───────── Lo que se lleva ─────────
   const itemFlags = new Set<string>();
   const itemNames = new Set<string>();
@@ -313,7 +323,8 @@ export function validateChapter(chapter: Chapter): ChapterReport {
           }
           break;
         case "lighting":
-          if (a.ms !== undefined && a.ms < 0) errors.push(`${where}: \`lighting\` tiene un tiempo negativo.`);
+        case "fog":
+          if (a.ms !== undefined && a.ms < 0) errors.push(`${where}: \`${a.type}\` tiene un tiempo negativo.`);
           break;
         case "pan":
           if (simulate && !inside(a.to, playerAt.map)) errors.push(`${where}: \`pan\` va a ${fmt(a.to)}, fuera de ${mapLabel(playerAt.map)}.`);

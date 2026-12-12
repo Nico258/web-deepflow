@@ -16,7 +16,8 @@ import type { Chapter } from "@/game/novena/types";
 // `art: "capNN-lugar"` y se corre `pnpm novena:mapas` (spec 07 §4).
 //
 // Esta plantilla trae un ejemplo de cada pieza del motor (banderas, elecciones, objetos, una casa
-// con su puerta, un acompañante, pistas, personajes y animales que pasean, una gallina que huye…) y se juega en /novena?cap=plantilla. Al copiarla, borra
+// con su puerta, un acompañante, pistas, personajes y animales que pasean, una gallina que huye, un
+// bosque con neblina…) y se juega en /novena?cap=plantilla. Al copiarla, borra
 // lo que no uses. El capítulo 8 (08-pastores.ts) es un capítulo real completo. El estándar (forma,
 // tono, citas NTV) y la tabla «¿Qué necesito para…?» están en la spec 07 §3; el formato, campo por
 // campo, en src/game/novena/types.ts.
@@ -29,14 +30,18 @@ const chapter: Chapter = {
       "#..................#",
       "#....T........b....#",
       "#..................#",
-      "#........,,,,,,,,,,,",
+      ",........,,,,,,,,,,,",
       "#..................#",
       "#....b.......T.....#",
       "#..................#",
       "####################",
     ],
-    // Pisar la puerta (`d`) en [10, 0] lleva a la casa y aparece en [4, 3].
-    exits: [{ at: [10, 0], to: "casa", arrive: [4, 3] }],
+    // Pisar la puerta (`d`) en [10, 0] lleva a la casa y aparece en [4, 3]. El camino del borde
+    // izquierdo lleva al bosque con neblina.
+    exits: [
+      { at: [10, 0], to: "casa", arrive: [4, 3] },
+      { at: [0, 4], to: "bosque", arrive: [12, 3] },
+    ],
   },
 
   // Otros mapas, por id. Se entra y se sale por sus `exits`; los personajes dicen en qué mapa
@@ -52,6 +57,22 @@ const chapter: Chapter = {
         "####d#####",
       ],
       exits: [{ at: [4, 4], to: "main", arrive: [10, 1] }],
+    },
+    // Con `fog`, el mapa empieza tapado y solo se ve alrededor del jugador; lo recorrido queda a la
+    // vista. Tocar el mapa lleva solo por lo ya visto. Para un laberinto (ver «Neblina» en la spec 07).
+    bosque: {
+      lighting: "day",
+      fog: { radius: 2.5 },
+      rows: [
+        "##############",
+        "#..T....T....#",
+        "#.TT.TT.TT.T.#",
+        "#....T.....T.,",
+        "#.TT.T.TTT.T.#",
+        "#..T...T.....#",
+        "##############",
+      ],
+      exits: [{ at: [13, 3], to: "main", arrive: [1, 4] }],
     },
   },
 
