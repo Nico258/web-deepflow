@@ -85,7 +85,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "José",
     passage: "Lucas 2:6-7",
     summary: "Belén está llena. Puerta tras puerta, nadie tiene lugar.",
+    setting: "Belén, un pueblo pequeño con demasiadas visitas",
     mapAt: { x: 46, y: 80 },
+    load: () => import("./capitulos/07-no-hay-lugar").then((m) => m.default),
   },
   {
     number: 8,
