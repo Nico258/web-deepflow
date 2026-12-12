@@ -4,9 +4,10 @@ import type { Chapter } from "@/game/novena/types";
 // Es el capítulo de ejemplo: úsalo como molde para los demás (ver _plantilla.ts y la spec 07 §3).
 //
 // Las palabras del ángel y de los ángeles son de la Nueva Traducción Viviente (NTV).
-// Cotejadas con la NTV de Bible Gateway el 9 de diciembre de 2026: Lucas 2:10-12 (anuncio), 2:14
-// (gloria) y 2:10 (cierre, sin el «—dijo—» del narrador). Lucas 2:11 va en el anuncio con palabras
-// más sencillas, sin las rayas de la NTV, que en la caja de diálogo se leen mal (spec 07 §3).
+// Cotejadas con la NTV de Bible Gateway (9 y 11 de diciembre de 2026): Lucas 2:10 y 2:12 (anuncio),
+// 2:14 (gloria y cierre) y 2:15 (Eliel, en «despues»), tal cual. Lucas 2:11 va en el anuncio con
+// palabras más sencillas porque la NTV lo escribe con rayas, que se leen mal en la caja de diálogo
+// (excepción de la spec 07 §3).
 
 const chapter: Chapter = {
   map: {
@@ -213,7 +214,7 @@ const chapter: Chapter = {
       { who: "player", text: "Lo vi. Lo vi y lo escuché." },
       { who: "ruben", text: "Un pesebre… El Mesías, en un pesebre. Como el de nuestros animales." },
       { who: "ruben", text: "¿Y a quién se lo vinieron a contar primero? A unos pastores, en el turno de la noche." },
-      { who: "player", text: "¡Vamos a Belén a ver esto que el Señor nos anunció!" },
+      { who: "player", text: "¡Vayamos a Belén! Veamos esto que ha sucedido y que el Señor nos anunció." },
       { who: "ruben", text: "Ve tú adelante, muchacho. Estas piernas viejas te alcanzan." },
     ],
     salida: [
@@ -224,8 +225,8 @@ const chapter: Chapter = {
 
   ending: {
     verse:
-      "No tengan miedo. Les traigo buenas noticias que darán gran alegría a toda la gente.",
-    reference: "Lucas 2:10",
+      "Gloria a Dios en el cielo más alto y paz en la tierra para aquellos en quienes Dios se complace.",
+    reference: "Lucas 2:14",
     reflection:
       "Dios le dio la mejor noticia de la historia primero a unos pastores a los que muchos despreciaban. ¿En qué parte de tu vida te cuesta creer que Dios quiere encontrarte?",
   },
