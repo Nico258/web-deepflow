@@ -43,6 +43,12 @@ export function DialogBox({ lines, onDone, active = true }: { lines: ResolvedLin
   const [shown, setShown] = useState(() => (reduced ? lines[0].text.length : 0));
   const choicesRef = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
+  /**
+   * Si el toque o clic que está eligiendo empezó sobre las respuestas. En el celular, el «clic» que
+   * sigue a un toque cae en lo que haya en ese punto al soltar: si el toque mostró las respuestas
+   * (completó el texto), caería en la que quedó bajo el dedo y la elegiría sin querer.
+   */
+  const pressedOnChoices = useRef(false);
   const line = lines[index];
   const full = shown >= line.text.length;
   const last = index === lines.length - 1;
@@ -131,7 +137,8 @@ export function DialogBox({ lines, onDone, active = true }: { lines: ResolvedLin
       className="nv-dialog-layer"
       onPointerDown={(e) => {
         // Un toque en una respuesta lo maneja su botón.
-        if ((e.target as HTMLElement).closest(".nv-choices")) return;
+        pressedOnChoices.current = !!(e.target as HTMLElement).closest(".nv-choices");
+        if (pressedOnChoices.current) return;
         // En el celular, después de un toque el navegador manda además un «clic de ratón» al mismo
         // punto. Al cerrar el último cuadro la caja ya no está y ese clic caería en el mapa, y el
         // personaje caminaría hacia allá. Cancelar el pointerdown evita ese clic de más.
@@ -157,7 +164,15 @@ export function DialogBox({ lines, onDone, active = true }: { lines: ResolvedLin
         {choices ? (
           <div className="nv-choices" role="group" aria-label="Elige una respuesta" ref={choicesRef} onKeyDown={onChoicesKey}>
             {choices.map((text, i) => (
-              <button key={i} type="button" className="nv-choice" onClick={() => onDone(i)}>
+              <button
+                key={i}
+                type="button"
+                className="nv-choice"
+                // Con teclado o lector de pantalla el clic no trae puntero (detail 0).
+                onClick={(e) => {
+                  if (e.detail === 0 || pressedOnChoices.current) onDone(i);
+                }}
+              >
                 <span aria-hidden="true">{i + 1}</span> {text}
               </button>
             ))}
