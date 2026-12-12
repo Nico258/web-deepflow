@@ -55,7 +55,9 @@ export const chapters: ChapterInfo[] = [
     playAs: "José",
     passage: "Mateo 1:18-25",
     summary: "Un carpintero con una decisión difícil y un sueño que lo cambia todo.",
+    setting: "Nazaret, en un taller donde todo se mide dos veces",
     mapAt: { x: 50, y: 11 },
+    load: () => import("./capitulos/04-sueno-de-jose").then((m) => m.default),
   },
   {
     number: 5,
