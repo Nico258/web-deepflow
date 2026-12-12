@@ -6,10 +6,10 @@ import type { Chapter, Choice, Line } from "@/game/novena/types";
 // le cuenta lo del ángel y el niño que espera. José sale a caminar, decide romper el compromiso en silencio y, esa
 // noche, un ángel le habla en sueños. Al despertar, va a buscar a María.
 //
-// El taller y el barrio son los mismos del capítulo 5 (el barrio es el del capítulo 2, con el taller y el corral en el
-// campo de arriba de la plaza). Los vecinos tienen los ids y colores del capítulo 2; José, María y el burro, los del
-// capítulo 9. El encargo es el gallinero de Hana; la mesa para la boda espera en el taller (el yugo de Esdras es
-// del capítulo 5).
+// El barrio es el del capítulo 2 (las mismas filas), salvo el campo de arriba de la plaza, donde María perseguía a
+// Pinta: aquí están el taller de José y el corral del burro. El capítulo 5 usa este mismo taller y este barrio. Los
+// vecinos tienen los ids y colores del capítulo 2; José, María y el burro, los del capítulo 9. El encargo es el
+// gallinero de Hana; la mesa para la boda espera en el taller (en el capítulo 5, el encargo es el yugo de Esdras).
 //
 // Lo que se cita de la Biblia es de la Nueva Traducción Viviente (NTV): Mateo 1:19 (lo que decide José), las palabras
 // del ángel (1:20-21) y el versículo del cierre (1:23).
@@ -41,7 +41,7 @@ const LA_PUERTA: Line = {
 };
 
 const chapter: Chapter = {
-  // El taller de José, igual que en el capítulo 5. El banco de trabajo arriba a la izquierda, el cajón de las
+  // El taller de José (el capítulo 5 usa el mismo). El banco de trabajo arriba a la izquierda, el cajón de las
   // clavijas en la esquina, la mesa para la boda al centro y las tablas arriba a la derecha. La puerta da a la calle.
   map: {
     lighting: "day",
@@ -54,12 +54,13 @@ const chapter: Chapter = {
       "#____________#",
       "######d#######",
     ],
-    exits: [{ at: [6, 6], to: "plaza", arrive: [12, 5] }],
+    // Se sale frente a la puerta del taller, como en el capítulo 2 (en [12, 5] pasa corriendo Jonatán).
+    exits: [{ at: [6, 6], to: "plaza", arrive: [12, 4] }],
   },
 
   maps: {
-    // Nazaret, igual que en el capítulo 5: el barrio del capítulo 2, con el taller de José y el corral del burro en el
-    // campo de arriba de la plaza. Arriba a la izquierda, la casa de María; arriba a la derecha, la de Hana. Al centro,
+    // Nazaret: el barrio del capítulo 2, con el taller de José y el corral del burro en el campo de arriba de la plaza
+    // (el capítulo 5 usa el mismo). Arriba a la izquierda, la casa de María; arriba a la derecha, la de Hana. Al centro,
     // la plaza con el pozo. Abajo, las casas de Noa (con la abuela Raquel al lado) y de Miriam, con el huerto en medio.
     // La calle sale al este, hacia las afueras.
     plaza: {
@@ -167,11 +168,13 @@ const chapter: Chapter = {
       ],
     },
     { id: "tablas2", name: "Tablas", kind: "object", at: [12, 1], color: 0x8a6a45 },
+    // Aparece junto al banco al terminarlo, donde José no puede estar parado (para hablar con el banco hay que
+    // ponerse al lado, no en diagonal).
     {
       id: "gallinero",
       name: "Gallinero",
       kind: "object",
-      at: [10, 4],
+      at: [4, 1],
       color: 0xc9a25a,
       hidden: true,
       talk: { default: "gallinero" },
@@ -181,7 +184,7 @@ const chapter: Chapter = {
     // No puede empezar en la misma casilla que Hana: aparece al lado de la puerta.
     { id: "maria-taller", name: "María", at: [7, 5], color: 0xb5487a, hidden: true },
     // Al final, María ya vive con José: junto a la mesa de la boda.
-    { id: "maria-casa", name: "María", at: [7, 3], color: 0xb5487a, hidden: true, talk: { default: "maria-casa" } },
+    { id: "maria-casa", name: "María", at: [7, 3], color: 0xb5487a, hidden: true },
 
     // ── El barrio ──
     // María está en su casa, pero José va a verla recién después del sueño.
@@ -192,7 +195,7 @@ const chapter: Chapter = {
       at: [5, 5],
       color: 0xb5487a,
       hidden: true,
-      talk: { "ir-con-maria": "maria-sueno", default: "maria" },
+      talk: { "ir-con-maria": "maria-sueno" },
     },
     {
       id: "hana",
@@ -200,7 +203,12 @@ const chapter: Chapter = {
       map: "plaza",
       at: [22, 6],
       color: 0xb0603a,
-      talk: { materiales: "hana-mide", caminar: "hana-pinta", default: "hana" },
+      talk: [
+        { when: { step: "materiales", not: ["tiene-medidas"] }, dialog: "hana-mide" },
+        { when: { step: "materiales" }, dialog: "hana-medida" },
+        { when: { step: "caminar" }, dialog: "hana-pinta" },
+        { dialog: "hana" },
+      ],
     },
     {
       id: "pinta",
@@ -261,12 +269,13 @@ const chapter: Chapter = {
     },
     { id: "pozo", name: "Pozo", kind: "object", map: "plaza", at: [15, 7], color: 0x7596a3, talk: { default: "pozo" } },
     { id: "burro", name: "Burro", kind: "animal", map: "plaza", at: [17, 2], color: 0x8b7d6b, talk: { default: "burro" } },
-    { id: "cabra", name: "Cabra", kind: "animal", map: "plaza", at: [10, 13], color: 0xe3d5b8, wander: 2, pace: 300 },
+    // La cabra no lleva el color del capítulo 2, que ahora es el del burro, ni el de Reina, la cabra del capítulo 3.
+    { id: "cabra", name: "Cabra", kind: "animal", map: "plaza", at: [10, 13], color: 0x6b5a48, wander: 2, pace: 300 },
     { id: "gallina1", name: "Gallina", kind: "animal", map: "plaza", at: [21, 8], color: 0xf1ece0, wander: 2 },
     { id: "gallina2", name: "Gallina", kind: "animal", map: "plaza", at: [27, 5], color: 0xa8743f, wander: 2 },
 
     // ── El sueño ──
-    { id: "angel", name: "Ángel del Señor", map: "sueno", at: [14, 3], color: 0xfffbe8, floating: true, talk: { sueno: "angel", default: "angel-despues" } },
+    { id: "angel", name: "Ángel del Señor", map: "sueno", at: [14, 3], color: 0xfffbe8, floating: true, talk: { sueno: "angel" } },
   ],
 
   items: [
@@ -397,7 +406,7 @@ const chapter: Chapter = {
       { who: "hana-taller", text: "Mídela bien. Anda suelta por mi patio… por ahora." },
     ],
     banco: [{ who: "narrator", text: "El banco de trabajo de José. Tiene más marcas que años." }],
-    "banco-espera": [{ who: "narrator", text: "El banco está listo. Faltan las tablas, las clavijas y las medidas de Pinta." }],
+    "banco-espera": [{ who: "narrator", text: "El banco está listo. Todavía falta algo para el gallinero." }],
     mesa: [{ who: "narrator", text: "La mesa para la boda. José la hace sin apuro: quiere que dure toda la vida." }],
     "mesa-duele": [{ who: "narrator", text: "La mesa para la boda. José no se anima a mirarla." }],
     "mesa-despues": [{ who: "player", text: "Hoy la termino. Y que Esdras venga a mirarla todo lo que quiera." }],
@@ -409,6 +418,7 @@ const chapter: Chapter = {
 
     // Los materiales.
     "hana-mide": [{ who: "hana", text: "¿Vienes a medir a Pinta? Cuidado, que se infla." }],
+    "hana-medida": [{ who: "hana", text: "¿Ya la mediste? Ahora sabe que algo le espera. Mírala cómo me mira." }],
     "mide-a-pinta": [
       { who: "narrator", text: "José mide a Pinta con un cordel. Pinta se infla para parecer más grande." },
       { who: "player", text: "Un palmo y medio. Dos, si se enoja." },
@@ -437,7 +447,7 @@ const chapter: Chapter = {
     "maria-vuelve": [
       { who: "maria-taller", text: "¿José?" },
       { who: "player", text: "¡María! Volviste. ¿Cómo está Elisabet? ¿Y el bebé?" },
-      { who: "maria-taller", text: "Ya nació. Se llama Juan." },
+      { who: "maria-taller", text: "Ya le falta poquito. Se va a llamar Juan." },
       { who: "maria-taller", text: "José, tengo que contarte algo. Y no sé por dónde empezar." },
       { who: "narrator", text: "María le cuenta todo: la visita del ángel Gabriel, lo que le dijo y el niño que espera." },
       { who: "maria-taller", text: "Sé que es difícil de creer. No te pido que me respondas ahora." },
@@ -473,12 +483,13 @@ const chapter: Chapter = {
     hana: [{ who: "hana", text: "Pinta está en el patio, mirando el cielo. Algo trama." }],
     pozo: [{ who: "narrator", text: "El pozo del barrio. Aquí se saca agua… y todas las noticias del día." }],
     burro: [{ who: "narrator", text: "El burro de José. Por ahora solo carga leña. Ya le tocarán viajes más largos." }],
-    maria: [{ who: "maria", text: "José…" }],
 
     // La decisión y el sueño.
     "decide-1": [{ who: "narrator", text: "José camina hasta las afueras del pueblo, donde ya no hay nadie." }],
     "decide-2": [
-      { who: "narrator", text: "José, su prometido, era un hombre justo y no quiso avergonzarla en público; por lo tanto, decidió romper el compromiso en privado." },
+      { who: "narrator", text: "No deja de pensar en María y en el niño que espera." },
+      { who: "narrator", text: "José, su prometido, era un hombre justo y no quiso avergonzarla en público;" },
+      { who: "narrator", text: "por lo tanto, decidió romper el compromiso en privado." },
     ],
     "decide-3": [{ who: "player", text: "Nadie tiene por qué saberlo. Se lo diré a ella sola, sin hacer ruido." }],
     "a-dormir": [
@@ -488,11 +499,11 @@ const chapter: Chapter = {
     "en-el-sueno": [{ who: "narrator", text: "Y entonces, un sueño. Un camino de luz, y alguien que lo espera al final." }],
     angel: [
       { who: "angel", text: "José, hijo de David." },
-      { who: "angel", text: "No tengas miedo de recibir a María por esposa, porque el niño que lleva dentro de ella fue concebido por el Espíritu Santo." },
+      { who: "angel", text: "No tengas miedo de recibir a María por esposa," },
+      { who: "angel", text: "porque el niño que lleva dentro de ella fue concebido por el Espíritu Santo." },
       { who: "angel", text: "Y tendrá un hijo y lo llamarás Jesús, porque él salvará a su pueblo de sus pecados." },
       { who: "player", text: "Jesús…" },
     ],
-    "angel-despues": [{ who: "angel", text: "No tengas miedo, José." }],
     despierta: [
       { who: "narrator", text: "José despierta. Afuera ya amanece." },
       { who: "player", text: "«No tengas miedo»… Eso me dijo." },
@@ -518,7 +529,6 @@ const chapter: Chapter = {
       { who: "player", text: "Tenía que durar toda la vida." },
       { who: "narrator", text: "La historia continúa en el capítulo 5: El edicto." },
     ],
-    "maria-casa": [{ who: "maria-casa", text: "Estamos en casa, José." }],
   },
 
   ending: {
