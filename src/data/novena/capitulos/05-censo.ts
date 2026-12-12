@@ -10,7 +10,8 @@ import type { Actor, Chapter, Choice, Tile } from "@/game/novena/types";
 // El barrio es el del capítulo 2 (las mismas filas), con el taller de José y el corral del burro en el campo de
 // arriba de la plaza, donde corría Pinta. Los vecinos son los mismos (Miriam, Noa, Hana y Pinta, la abuela Raquel,
 // Esdras y Jonatán), con sus colores y sus casas. José, María y el burro tienen los colores del capítulo 9.
-// El taller por dentro puede servirle al capítulo 4 (allí el encargo es otro: aquí es el yugo de Esdras).
+// El capítulo 4 usa el mismo taller y el mismo barrio (allí el encargo es el gallinero de Hana; aquí, el yugo de
+// Esdras).
 //
 // Lo que se cita de la Biblia es de la Nueva Traducción Viviente (NTV): Lucas 2:1 (en el pregón) y 2:4 (en el
 // cierre), las palabras del ángel a José en Mateo 1:20 («José, hijo de David») y la primera oración de Miqueas 5:2,
@@ -50,7 +51,8 @@ const chapter: Chapter = {
       "#____________#",
       "######d#######",
     ],
-    exits: [{ at: [6, 6], to: "plaza", arrive: [12, 5] }],
+    // Se sale frente a la puerta del taller, como en el capítulo 2 (en [12, 5] pasa corriendo Jonatán).
+    exits: [{ at: [6, 6], to: "plaza", arrive: [12, 4] }],
   },
 
   maps: {
@@ -239,8 +241,8 @@ const chapter: Chapter = {
       ],
       talk: { partir: "jonatan-adios", default: "jonatan" },
     },
-    // La cabra no lleva el color del capítulo 2, que es el del burro: así no se confunden en la misma plaza.
-    { id: "cabra", name: "Cabra", kind: "animal", map: "plaza", at: [10, 13], color: 0xe3d5b8, wander: 2, pace: 300 },
+    // La cabra no lleva el color del capítulo 2, que ahora es el del burro, ni el de Reina, la cabra del capítulo 3.
+    { id: "cabra", name: "Cabra", kind: "animal", map: "plaza", at: [10, 13], color: 0x6b5a48, wander: 2, pace: 300 },
     { id: "gallina1", name: "Gallina", kind: "animal", map: "plaza", at: [21, 8], color: 0xf1ece0, wander: 2 },
     { id: "gallina2", name: "Gallina", kind: "animal", map: "plaza", at: [27, 5], color: 0xa8743f, wander: 2 },
   ],
@@ -338,7 +340,7 @@ const chapter: Chapter = {
         { type: "show", actor: ["maria", ...BARRIO] },
         { type: "join", actor: "maria" },
         { type: "join", actor: "burro" },
-        { type: "travel", map: "plaza", at: [12, 5] },
+        { type: "travel", map: "plaza", at: [12, 4] },
         { type: "fade", mode: "in", ms: 1000 },
         { type: "say", dialog: "listos" },
       ],
