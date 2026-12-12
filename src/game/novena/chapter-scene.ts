@@ -241,6 +241,11 @@ export class ChapterScene extends Phaser.Scene {
   private reduceMotion = prefersReducedMotion();
   /** Con quién se está hablando: mientras tanto no lleva «!». */
   private talkingWith: Person | null = null;
+  /**
+   * Si la meta del paso ya se cumplió y corren sus acciones `onDone`: nadie lleva «!» ni flecha, aunque
+   * el paso todavía sea el mismo (si no, el «!» de una meta `talk` vuelve a salir en la escena).
+   */
+  private finishing = false;
   /** Marca en la casilla adonde va el jugador después de tocar el mapa. */
   private destMark?: Phaser.GameObjects.Rectangle;
   /** Quienes pasean, siguen una rutina o huyen, con su estado (ver `ambientTick`). */
@@ -748,7 +753,13 @@ export class ChapterScene extends Phaser.Scene {
   private async finishStep() {
     const step = this.step;
     this.bus.emit("objective", null);
-    if (step?.onDone) await this.run(step.onDone);
+    this.finishing = true;
+    this.refreshAlerts();
+    try {
+      if (step?.onDone) await this.run(step.onDone);
+    } finally {
+      this.finishing = false;
+    }
     await this.goToStep(this.stepIndex + 1);
   }
 
@@ -1490,7 +1501,7 @@ export class ChapterScene extends Phaser.Scene {
    */
   private talkTargets(): Person[] {
     const goal = this.step?.goal;
-    if (this.done || !goal) return [];
+    if (this.done || this.finishing || !goal) return [];
     if (goal.type === "talk") {
       const p = this.people.get(goal.actor);
       return p && !p.hidden ? [p] : [];
