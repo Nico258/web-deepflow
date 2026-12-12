@@ -871,9 +871,24 @@ export class ChapterScene extends Phaser.Scene {
       case "lighting": {
         const l = LIGHT[a.mode];
         this.lightingOf.set(this.mapId, a.mode);
-        this.overlay.fillColor = l.color;
         this.setGlows(a.mode);
-        return this.tweenAsync({ targets: this.overlay, fillAlpha: l.alpha, duration: a.ms ?? 900 });
+        // Se pasa del velo de antes al nuevo mezclando color y transparencia a la vez: si solo cambiara
+        // la transparencia, el color nuevo saltaría al primer cuadro con la intensidad de la luz anterior
+        // (de noche a gloria, un velo crema más fuerte que el final, que después se aclara).
+        const from = { color: Phaser.Display.Color.IntegerToColor(this.overlay.fillColor), alpha: this.overlay.fillAlpha };
+        const to = Phaser.Display.Color.IntegerToColor(l.color);
+        const mix = (t: number) => {
+          const alpha = from.alpha + (l.alpha - from.alpha) * t;
+          // Cada color pesa según cuánto se ve (premultiplicado), para que no aparezca un tono intermedio raro.
+          const channel = (c0: number, c1: number) =>
+            alpha > 0 ? Math.round(((1 - t) * c0 * from.alpha + t * c1 * l.alpha) / alpha) : c1;
+          const color = Phaser.Display.Color.GetColor(channel(from.color.red, to.red), channel(from.color.green, to.green), channel(from.color.blue, to.blue));
+          this.overlay.setFillStyle(color, alpha);
+        };
+        const progress = { t: 0 };
+        await this.tweenAsync({ targets: progress, t: 1, duration: a.ms ?? 900, onUpdate: () => mix(progress.t) } as Phaser.Types.Tweens.TweenBuilderConfig);
+        mix(1);
+        return;
       }
       case "pan": {
         cam.stopFollow();
