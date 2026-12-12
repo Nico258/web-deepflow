@@ -241,6 +241,11 @@ export class ChapterScene extends Phaser.Scene {
   private reduceMotion = prefersReducedMotion();
   /** Con quién se está hablando: mientras tanto no lleva «!». */
   private talkingWith: Person | null = null;
+  /**
+   * Si la meta del paso ya se cumplió y corren sus acciones `onDone`: nadie lleva «!» ni flecha, aunque
+   * el paso todavía sea el mismo (si no, el «!» de una meta `talk` vuelve a salir en la escena).
+   */
+  private finishing = false;
   /** Marca en la casilla adonde va el jugador después de tocar el mapa. */
   private destMark?: Phaser.GameObjects.Rectangle;
   /** Quienes pasean, siguen una rutina o huyen, con su estado (ver `ambientTick`). */
@@ -459,8 +464,11 @@ export class ChapterScene extends Phaser.Scene {
     this.mapId = id;
     this.grid = grid;
     this.teleportPlayer(at);
-    // Los que acompañan llegan con el jugador, a su lado si hay lugar.
-    const free = DIRS.map(([dx, dy]): Tile => [at[0] + dx, at[1] + dy]).filter((t) => !SOLID.has(this.tileAt(t)) && !this.blockerAt(t));
+    // Los que acompañan llegan con el jugador, a su lado si hay lugar. Nunca sobre una salida: taparían
+    // la puerta (tocarla les hablaría en vez de cruzarla). Si no hay lugar, quedan con el jugador.
+    const free = DIRS.map(([dx, dy]): Tile => [at[0] + dx, at[1] + dy]).filter(
+      (t) => !SOLID.has(this.tileAt(t)) && !this.blockerAt(t) && !this.exitAt(t) && !this.sheepAt(t),
+    );
     this.party.forEach((p, i) => {
       p.map = id;
       p.tile = [...(free[i] ?? at)];
@@ -479,7 +487,9 @@ export class ChapterScene extends Phaser.Scene {
     return typeof hint === "string" ? hint : (hint[this.mapId] ?? null);
   }
 
+  /** Durante la escena que cierra un paso no hay pista: el paso ya se cumplió (tampoco al cambiar de mapa en ella). */
   private emitHint() {
+    if (this.finishing) return this.bus.emit("hint", { text: null, show: false });
     this.bus.emit("hint", { text: this.currentHint(), show: this.hintShown });
   }
 
@@ -533,7 +543,9 @@ export class ChapterScene extends Phaser.Scene {
       if (this.busy || this.justFreed()) return;
       const tile = this.pointerTile(p);
       // Si hay más de uno en la casilla (un ángel encima de alguien), se toca al que tiene algo que decir.
-      const here = this.peopleAt(tile);
+      // Sobre una salida, los que acompañan no cuentan: tocar la puerta es para cruzarla, aunque uno
+      // de ellos haya quedado encima (por ejemplo, tras probar una puerta cerrada).
+      const here = this.peopleAt(tile).filter((x) => !(this.party.includes(x) && this.exitAt(tile)));
       const person = this.bestToTalk(here) ?? here[0];
       this.hold = person ? null : { pointer: p, since: this.time.now };
       if (person) {
@@ -743,7 +755,14 @@ export class ChapterScene extends Phaser.Scene {
   private async finishStep() {
     const step = this.step;
     this.bus.emit("objective", null);
-    if (step?.onDone) await this.run(step.onDone);
+    this.finishing = true;
+    this.emitHint();
+    this.refreshAlerts();
+    try {
+      if (step?.onDone) await this.run(step.onDone);
+    } finally {
+      this.finishing = false;
+    }
     await this.goToStep(this.stepIndex + 1);
   }
 
@@ -852,9 +871,24 @@ export class ChapterScene extends Phaser.Scene {
       case "lighting": {
         const l = LIGHT[a.mode];
         this.lightingOf.set(this.mapId, a.mode);
-        this.overlay.fillColor = l.color;
         this.setGlows(a.mode);
-        return this.tweenAsync({ targets: this.overlay, fillAlpha: l.alpha, duration: 900 });
+        // Se pasa del velo de antes al nuevo mezclando color y transparencia a la vez: si solo cambiara
+        // la transparencia, el color nuevo saltaría al primer cuadro con la intensidad de la luz anterior
+        // (de noche a gloria, un velo crema más fuerte que el final, que después se aclara).
+        const from = { color: Phaser.Display.Color.IntegerToColor(this.overlay.fillColor), alpha: this.overlay.fillAlpha };
+        const to = Phaser.Display.Color.IntegerToColor(l.color);
+        const mix = (t: number) => {
+          const alpha = from.alpha + (l.alpha - from.alpha) * t;
+          // Cada color pesa según cuánto se ve (premultiplicado), para que no aparezca un tono intermedio raro.
+          const channel = (c0: number, c1: number) =>
+            alpha > 0 ? Math.round(((1 - t) * c0 * from.alpha + t * c1 * l.alpha) / alpha) : c1;
+          const color = Phaser.Display.Color.GetColor(channel(from.color.red, to.red), channel(from.color.green, to.green), channel(from.color.blue, to.blue));
+          this.overlay.setFillStyle(color, alpha);
+        };
+        const progress = { t: 0 };
+        await this.tweenAsync({ targets: progress, t: 1, duration: a.ms ?? 900, onUpdate: () => mix(progress.t) } as Phaser.Types.Tweens.TweenBuilderConfig);
+        mix(1);
+        return;
       }
       case "pan": {
         cam.stopFollow();
@@ -1485,7 +1519,7 @@ export class ChapterScene extends Phaser.Scene {
    */
   private talkTargets(): Person[] {
     const goal = this.step?.goal;
-    if (this.done || !goal) return [];
+    if (this.done || this.finishing || !goal) return [];
     if (goal.type === "talk") {
       const p = this.people.get(goal.actor);
       return p && !p.hidden ? [p] : [];

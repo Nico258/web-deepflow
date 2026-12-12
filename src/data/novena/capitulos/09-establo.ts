@@ -188,7 +188,7 @@ const chapter: Chapter = {
       name: "Tamar",
       map: "establo",
       at: [7, 5],
-      // En el capítulo 8 es del mismo color que María; aquí están juntas, así que va de otro.
+      // El mismo color que en el capítulo 8, distinto del de María: aquí están juntas.
       color: 0xc96f3b,
       hidden: true,
       talk: { [CONTAR]: "tamar-contar", default: "tamar-volver" },

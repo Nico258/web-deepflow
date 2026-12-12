@@ -312,6 +312,9 @@ export function validateChapter(chapter: Chapter): ChapterReport {
             else flagsNow.delete(f);
           }
           break;
+        case "lighting":
+          if (a.ms !== undefined && a.ms < 0) errors.push(`${where}: \`lighting\` tiene un tiempo negativo.`);
+          break;
         case "pan":
           if (simulate && !inside(a.to, playerAt.map)) errors.push(`${where}: \`pan\` va a ${fmt(a.to)}, fuera de ${mapLabel(playerAt.map)}.`);
           break;

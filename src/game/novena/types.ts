@@ -53,7 +53,8 @@ type ActionKind =
   | { type: "show"; actor: string | string[] }
   | { type: "hide"; actor: string | string[] }
   | { type: "flash"; color?: number }
-  | { type: "lighting"; mode: Lighting }
+  /** Cambia la luz del mapa. `ms`: cuánto tarda (por defecto 900); más largo, para que suba de a poco. */
+  | { type: "lighting"; mode: Lighting; ms?: number }
   | { type: "pan"; to: Tile; ms?: number }
   | { type: "follow" }
   | { type: "wait"; ms: number }

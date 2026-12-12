@@ -6,7 +6,7 @@ export function SiteHeader() {
   return (
     <header className="topbar">
       <Link className="brand" href="/" aria-label="DeepFlow, inicio">
-        <Image className="brand-mark" src="/deepflowlogo.png" alt="" width={50} height={42} priority />
+        <Image className="brand-mark" src="/deepflowlogo.png" alt="" width={48} height={42} loading="eager" />
         <span className="brand-name">DeepFlow</span>
       </Link>
       <span className="top-note">Ezequiel 47:1-12</span>
